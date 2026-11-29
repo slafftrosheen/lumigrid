@@ -1,48 +1,270 @@
-# LumiGrid Pi Display
+# LumiGrid Matrix
 
-A Raspberry Pi 4B display target for two rows of seven Joy‑IT LED‑Matrix01 panels and an FS400‑SHT2X temperature probe. The logical canvas is **448 × 128**. It alternates the local clock and temperature and exposes a LAN dashboard with a live framebuffer preview, rotation, colors, brightness, a night schedule, and a temporary panel test.
+A local LED display controller for **Raspberry Pi 4 / Raspberry Pi OS Trixie
+64-bit Lite (ARM64 / aarch64)**. The Pi serves the control page; no desktop,
+cloud account, Node.js build, or internet connection is needed during normal
+operation. Installing dependencies initially requires internet access.
 
-The renderer and web interface run separately. The renderer keeps the clock on screen if the probe goes offline, and keeps running if the web interface restarts. Settings are stored locally. The preview shows framebuffer content and reports brightness separately.
+This application is independent of the ESP32 firmware. It does not flash or
+control the LED Node's PWM/addressable outputs.
 
-## Run without hardware
+## What is implemented
 
-Use Python 3.11+ with Pillow and the DejaVu Sans Bold system font. On Raspberry Pi OS or Debian, install `python3-pil` and `fonts-dejavu-core`. From this directory, run these commands in separate terminals:
+- Clock and temperature rotation, with optional humidity, date and scrolling text.
+- Per-scene duration, color, sans/monospace font, clock format and temperature unit.
+- Fade, slide and instant scene changes. Pause holds the playlist on a scene;
+  a clock keeps showing the current time.
+- Power, brightness and a night brightness cap, using an IANA timezone
+  (`Europe/Riga` by default). Night periods can span midnight.
+- Authenticated web controls, an actual rendered-frame preview, sensor health,
+  service status and a visible simulator indicator.
+- Reordering/editing scenes, JSON import/export, validated settings, atomic saves
+  and revision checks so another browser's changes are not silently overwritten.
+- Timed numbered-panel and RGB/white tests. They stop within 30 seconds, honor
+  display power, and cap brightness at 20%.
+- An explicit simulator and a native HUB75 backend using
+  [rpi-rgb-led-matrix](https://github.com/hzeller/rpi-rgb-led-matrix).
+- An SHT2x I²C driver with CRC validation, calibration offsets, reconnect/reset
+  after failures and stale-data detection. Failed/stale measurements show a
+  placeholder on the display. Explicit demo readings are labeled **DEMO**.
+- systemd startup, staged releases, activation health checks and code rollback
+  if installation fails. Saved settings and the access key survive updates.
 
-```sh
-python3 display.py --simulate --demo-temperature 18.4
-python3 web.py
+The repository records **Joy-IT LED-Matrix01 panels: 64 × 64 pixels each**, in
+seven columns and two rows. The default canvas therefore matches the recorded
+wall: **448 × 128**. Joy-IT confirms the panel resolution and 1/32 scan in its
+[product specification](https://joy-it.net/en/products/LED-Matrix01).
+
+**Physical operation still needs bench validation.** Check the installed model,
+controller jumpers, adapter mapping and cable orientation. The complete
+FS400-SHT2X probe pinout/transport still needs its own verified documentation.
+No refresh-rate, flicker or sensor-accuracy claim follows from host tests.
+
+## Upgrading the initial Pi target
+
+This is the current application in the existing `lumigrid-pi-display/` target.
+The earlier standalone implementation is preserved under [legacy/](legacy/)
+with its source, installer and two service definitions intact. An existing Pi
+installation is not changed just by updating the repository.
+
+Follow [migration instructions](docs/MIGRATION.md) before replacing an installed
+`lumigrid-display-render` / `lumigrid-display-web` pair. The importer preserves
+clock/temperature preferences and wiring parameters in a new config; it never
+changes old state or reuses the old password. The new installer refuses to run
+alongside active or enabled legacy services.
+
+The current application uses one service. Restarting it restarts both rendering
+and HTTP; the retained legacy implementation has separate processes. Sensor I/O
+is still isolated in its own thread, and ordinary HTTP request errors do not
+stop the renderer. A failed sensor scene shows an explicit placeholder; the
+legacy implementation instead skipped temperature and held the clock.
+
+## First run on the Pi
+
+Start with the simulator so the control interface can be used before GPIO is
+enabled:
+
+```bash
+git clone https://github.com/slafftrosheen/lumigrid.git
+cd lumigrid/lumigrid-pi-display
+sudo bash install.sh --simulate
+hostname -I
 ```
 
-Open [http://127.0.0.1:8080](http://127.0.0.1:8080). The simulator uses its own local `state/` and `runtime/` directories. Do not run a second renderer against the same runtime directory.
+Open `http://<PI-IP>:8080` on a phone or computer on the same network. Retrieve
+the locally generated access key on the Pi and enter only its value in the
+dashboard:
 
-## Install on Raspberry Pi OS Lite 64-bit (Trixie)
-
-1. Run `./install.sh` as your regular sudo-capable user. The installer builds and installs a pinned [matrix driver](https://github.com/hzeller/rpi-rgb-led-matrix) revision and the two services. It preserves existing settings and service environment files. If upgrading, it stops the services after building the new wheel. Restart them as shown below.
-2. In `/boot/firmware/config.txt` enable `dtparam=i2c_arm=on` and disable on-board audio with `dtparam=audio=off`. Leave the GPIO serial port disabled because the controller uses GPIO15 for panel address E. If you previously enabled it, disable both the serial console and serial port in `raspi-config`. Reboot.
-3. With power off, connect the controller's **Panel 1** output to the first panel's **IN** connector. Match the controller's E/GND jumpers to the [Joy‑IT pinout](https://joy-it.net/files/files/Produkte/RB-MatrixCtrl/RB-MatrixCtrl_Manual_2021-08-05.pdf). The documented LED‑Matrix01 uses E on connector pin 8 and ground on pin 4.
-4. For an I²C probe with the documented FS400‑SHT2X tag, connect VCC to Pi 3.3 V, SDA to GPIO2 (physical pin 3), SCL to GPIO3 (physical pin 5), and GND to a Pi ground. Use a pass-through or accessible test points if needed. Leave **Panel 3** unused because its signals share GPIO2/3. Check for `40` on I²C bus 1 via `sudo i2cdetect -y 1` before starting the display.
-5. Power the matrix directly from its 5 V distribution. Use the panel's documented power input and a shared signal ground. The controller terminal is for Pi power. The [panel datasheet](https://joy-it.net/en/products/LED-Matrix01) specifies 40 W maximum per panel, or 560 W total for 14 panels before headroom. Size and fuse the individual branches for the installed wiring and connectors.
-
-Start and inspect:
-
-```sh
-sudo systemctl enable --now lumigrid-display-render lumigrid-display-web
-sudo journalctl -u lumigrid-display-render -f
+```bash
+sudo sed -n 's/^LUMIGRID_TOKEN=//p' /etc/lumigrid-matrix/environment
 ```
 
-The dashboard is at `http://<pi-ip>:8080`. Use username `admin` and read the generated password with `sudo cat /etc/lumigrid-display/web.env`. Use it on a trusted LAN. HTTP Basic credentials travel without encryption over HTTP. For access beyond the trusted LAN, bind to loopback and use an HTTPS reverse proxy or an SSH tunnel. Allow time synchronization before using the clock. An isolated installation that must keep accurate time through a power loss needs an RTC or a reachable local time source.
+The default playlist shows the clock for 8 seconds and a temperature placeholder
+for 5 seconds. The temperature input is deliberately disabled. The browser has
+real controls and preview output, but the simulator does not drive GPIO.
 
-## Commission the wall
+The **Save changes** action applies the draft brightness/power, playlist and
+schedule settings. Pause/resume, next scene, show scene and diagnostic buttons
+are immediate controls. Hardware connection settings are saved for the next
+service start; the current output remains identified in the status panel.
 
-The installer starts with a **single panel** profile. Verify color stripes, the upper-left marker, and the temperature reading using **Run panel test**. The test automatically expires after 30 seconds and is limited to at most 20% brightness.
+## Enable physical output
 
-Edit `/etc/lumigrid-display/hardware.env` with `sudoedit` for each stage. Restart the renderer after changing it.
+Read [hardware setup](docs/HARDWARE.md) before connecting or enabling a driver.
+This implementation targets **HUB75 RGB** panels. HUB12 monochrome panels,
+addressable LED strips, Ethernet receiving cards and Pi 5 GPIO are not covered
+by this driver.
 
-| Stage | `DISPLAY_ARGS` |
+For two confirmed horizontal HUB75 chains of seven:
+
+| Setting | Value / meaning |
 | --- | --- |
-| Single panel | `"--chain 1 --parallel 1 --show-refresh"` |
-| Top row | `"--chain 7 --parallel 1 --show-refresh"` |
-| Full display | `"--chain 7 --parallel 2 --show-refresh"` |
-| Installed operation | `"--chain 7 --parallel 2"` |
+| Output backend | `hub75` |
+| Panel columns / rows | Actual pixel resolution of one physical panel |
+| Chain length | `7` |
+| Parallel chains | `2` |
+| Pixel mapper | Empty / direct layout |
+| GPIO mapping | Match the actual adapter; `regular` is not universal |
+| Confirm hardware | Enable only after checking the panel and adapter settings |
 
-Use the same orientation for all panels. Daisy-chain from **OUT** to **IN** along each row. The driver's regular map places **Panel 1** on top and **Panel 2** on the bottom. Use the numbered test tiles to verify order, orientation and scan across each seam. For the full wall, check refresh and flicker under load and measure voltage at the connectors of the farthest panels. Refresh logging, `--slowdown` and `--pwm-bits` are available for bench tuning. Initial defaults are GPIO slowdown 2 and 7 PWM bits. The software preview can be tested without the Pi. The driver, sensor and full wall need bench qualification on the target hardware.
+The recorded 64 × 64 panel profile resolves to **448 × 128 pixels**. If a
+different installation uses 64 × 32 panels, the same arrangement is **448 × 64**;
+32 × 16 panels give **224 × 32**.
+An Adafruit single-chain HAT needs a different physical arrangement. The
+supported `U-mapper` option uses one even-length folded chain and requires the
+returning row's documented orientation; it is not a generic serpentine mapper.
+
+Save the confirmed hardware settings through the dashboard, complete the
+documented OS/audio/I²C setup and reboot if needed, then run:
+
+```bash
+cd lumigrid/lumigrid-pi-display
+sudo bash install.sh --hub75
+```
+
+Start with one panel (`chain_length=1`, `parallel=1`), then one row, then the
+full 7 × 2 layout. Enable **Log panel refresh rate** during commissioning and
+read the service journal; disable it for normal operation. The initial Joy-IT
+timing profile uses slowdown 2 and 7 PWM bits, both adjustable after measurement.
+
+The installer builds the native Python binding from the pinned upstream commit
+`a8dd6854580b7e2b18d0f697cec94415dd8824cd`. Hardware mode starts as root solely
+to initialize GPIO. The application initializes the service account's groups,
+requests the native UID/GID drop, and verifies it before starting HTTP. The
+network server refuses to run as root.
+
+The SHT2x driver can be enabled once the **probe itself** is confirmed to expose
+compatible I²C. It uses bus 1, address `0x40` by default. This does not establish
+the FS400 probe's wire colors or supply voltage. Start with clock output and
+panel diagnostics, then check real temperature/humidity against a reference.
+
+For changes to panel geometry/mapping or sensor backend/bus/address, restart:
+
+```bash
+sudo systemctl restart lumigrid-matrix
+```
+
+**Switching between simulator and HUB75 also changes the service launch
+identity:** after saving the new backend, rerun `install.sh --simulate` or
+`install.sh --hub75`. A plain restart is insufficient for that mode switch.
+
+## Local development without a Pi
+
+Linux and Python 3.11+ are supported for host development. The persistence layer
+uses POSIX locks. A hardware binding is not required for the simulator.
+
+```bash
+cd lumigrid-pi-display
+python3 -m venv .venv
+.venv/bin/python -m pip install -e '.[test]'
+.venv/bin/python -m lumigrid_matrix --config config/local.json
+```
+
+Open `http://127.0.0.1:8080`. With no token, the CLI permits only a loopback
+listener. Run as a normal user. To expose development controls on a LAN, set
+`LUMIGRID_TOKEN` to a random value of at least 24 characters before supplying
+`--host 0.0.0.0`.
+
+```bash
+.venv/bin/python -m unittest discover -s tests -v
+.venv/bin/python -m lumigrid_matrix --config config/local.json --check-config
+```
+
+`--check-config` reads and validates an existing file without opening hardware
+or creating a lock. `--write-defaults` creates safe defaults only if the file is
+absent. Invalid existing files cause an error and are preserved.
+
+## Files and service operation
+
+| Path on Pi | Purpose |
+| --- | --- |
+| `/var/lib/lumigrid-matrix/config.json` | Durable display and sensor settings |
+| `/etc/lumigrid-matrix/environment` | Access key, bind address, port and runtime identity |
+| `/opt/lumigrid-matrix/app` | Active source release symlink |
+| `/opt/lumigrid-matrix/venv` | Active Python environment symlink |
+| `/opt/lumigrid-matrix/releases/` | Installed releases and activation rollback files |
+
+```bash
+sudo systemctl status lumigrid-matrix --no-pager
+sudo journalctl -u lumigrid-matrix -f
+curl --fail http://127.0.0.1:8080/healthz
+```
+
+To update, pull the repository and rerun the installer for the current output
+mode. Existing config and credentials are retained. `--config FILE` supplies
+initial settings only; it does not overwrite a prior installation.
+`--no-start` stages and activates a release but leaves the service stopped.
+
+The installer restores the previous code/service definition if activation
+fails. It does **not** undo settings the operator saved before the update. If
+those settings contain an incompatible driver or wiring choice, correct them
+before restarting the restored service.
+
+To remove the service while preserving recoverable settings and code:
+
+```bash
+sudo bash uninstall.sh
+```
+
+Use the Pi's OS time synchronization or a correctly configured RTC. The
+application does not set the system clock; an unsynchronized Pi can show the
+wrong date/time after power loss. Playlist timing uses monotonic time so NTP
+adjustments do not skip or stall scene duration. Timezone/DST conversion is
+handled by `zoneinfo`.
+
+## API
+
+Authenticated routes require `Authorization: Bearer <access-key>`. The
+dashboard keeps the key in the current browser tab's session storage; it is
+never appended to a URL. Requests are same-origin; the application does not
+enable cross-origin controls.
+
+| Method and route | Behavior |
+| --- | --- |
+| `GET /healthz` | Minimal unauthenticated render-loop readiness |
+| `GET /api/health` | Readiness, application version, whether a key is required |
+| `GET /api/status` | Active backend/geometry, current scene, sensor health and pending restart |
+| `GET /api/frame.png` | Latest rendered preview with effective brightness |
+| `GET /api/config` | `{config, revision, restart_required}` |
+| `PUT /api/config` | Save `{config, revision}`; stale revisions return HTTP 409 |
+| `POST /api/control` | Pause/resume/next/show/test/stop_test; never invokes shell commands |
+
+Examples of control bodies:
+
+```json
+{"action":"show","scene_id":"clock"}
+```
+
+```json
+{"action":"test","pattern":"grid","seconds":10}
+```
+
+The initial service uses ordinary HTTP on the LAN. For access outside a trusted
+network, place it behind an authenticated HTTPS endpoint or a private VPN;
+the bearer key alone does not encrypt traffic. The installer does not expose
+ports on a router or configure a cloud tunnel.
+
+## Runtime boundaries and validation
+
+- Panel settings and sensor connection fields are captured at startup. The UI
+  reports pending changes and shows the **active** output mode and dimensions.
+- Sensor polling is isolated from rendering; communication errors cannot be
+  turned into a successful sample. A stale/error sample is withheld from both
+  the primary status values and LED temperature/humidity scenes.
+- Display-output errors are reported and retried once per second. Hardware
+  initialization failure aborts startup; it never silently enables simulation.
+- Playlist settings, brightness and power survive reboots. Pause, temporary
+  show/next commands and diagnostics are session controls, not persistent modes.
+- Request bodies, scene count, text length and canvas size are bounded.
+- Host tests exercise configuration/persistence, scheduler behavior, sensor and
+  GPIO-adapter contracts, authentication and API integration. The native driver
+  is tested here with injected adapters; live GPIO and systemd installation
+  require the physical Pi.
+
+See [hardware setup and primary sources](docs/HARDWARE.md) for driver protocol,
+electrical constraints and physical acceptance checks. Upstream driver licensing
+is separate from this application; review its provided license when bundling or
+distributing the native dependency.
+
+The [validation record](docs/VALIDATION.md) distinguishes the 73 passing host
+tests and live API/DOM checks from browser and physical-Pi work still pending.

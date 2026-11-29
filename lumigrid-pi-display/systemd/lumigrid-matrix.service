@@ -1,0 +1,33 @@
+[Unit]
+Description=LumiGrid Matrix display and local web controls
+After=network.target lumigrid-display-render.service lumigrid-display-web.service
+Conflicts=lumigrid-display-render.service lumigrid-display-web.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=lumigrid
+Group=lumigrid
+WorkingDirectory=/opt/lumigrid-matrix/app
+EnvironmentFile=/etc/lumigrid-matrix/environment
+ExecStart=/opt/lumigrid-matrix/venv/bin/python -m lumigrid_matrix --config /var/lib/lumigrid-matrix/config.json
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+KillSignal=SIGTERM
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/lumigrid-matrix
+LockPersonality=true
+
+# Hardware mode starts as root through a managed drop-in, then the native
+# driver drops to lumigrid before the HTTP listener starts. Do not add
+# PrivateDevices=true: HUB75 initialization needs /dev/mem. Do not use
+# StateDirectory here: changing User to root can re-own persisted config.
+
+[Install]
+WantedBy=multi-user.target

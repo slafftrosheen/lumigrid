@@ -1,0 +1,145 @@
+"""Pure image rendering. No GPIO, HTTP or sensor reads on the render path."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+from PIL import Image, ImageDraw, ImageFont
+
+LABELS = {
+    "clock": "Clock", "temperature": "Temperature", "humidity": "Humidity",
+    "date": "Date", "text": "Custom text",
+}
+
+
+@lru_cache(maxsize=256)
+def _font(size: int, family: str = "sans") -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    filename = "DejaVuSansMono-Bold.ttf" if family == "mono" else "DejaVuSans-Bold.ttf"
+    for directory in ("/usr/share/fonts/truetype/dejavu", "/usr/share/fonts/dejavu",
+                      "/usr/local/share/fonts"):
+        path = Path(directory) / filename
+        if path.is_file():
+            return ImageFont.truetype(str(path), size=size)
+    try:
+        return ImageFont.truetype(filename, size=size)
+    except OSError:
+        return ImageFont.load_default(size=size)
+
+
+def _fit(text: str, width: int, height: int, family: str, *, fit_width: bool = True):
+    low, high, chosen = 1, max(2, height * 2), _font(1, family)
+    while low <= high:
+        size = (low + high) // 2
+        font = _font(size, family)
+        left, top, right, bottom = font.getbbox(text or " ")
+        if bottom - top <= height and (not fit_width or right - left <= width):
+            chosen, low = font, size + 1
+        else:
+            high = size - 1
+    return chosen
+
+
+def scene_text(scene: Any, now: datetime, sensor: dict) -> tuple[str, str]:
+    """Return displayed text and an optional honesty label for sensor scenes."""
+    if scene.kind == "clock":
+        fmt = "%H:%M" if scene.format_24h else "%I:%M"
+        if scene.show_seconds:
+            fmt += ":%S"
+        if not scene.format_24h:
+            fmt += " %p"
+        return now.strftime(fmt), ""
+    if scene.kind == "date":
+        return now.strftime(scene.date_format), ""
+    if scene.kind == "text":
+        return scene.text or "LUMIGRID", ""
+    state = sensor.get("state", "starting")
+    valid = state in ("ok", "demo")
+    label = "DEMO" if state == "demo" else ""
+    if not valid:
+        label = {"disabled": "SENSOR OFF", "stale": "STALE SENSOR",
+                 "starting": "WAITING FOR SENSOR"}.get(state, "SENSOR ERROR")
+    if scene.kind == "temperature":
+        temperature = sensor.get("temperature_c")
+        if valid and temperature is not None:
+            if scene.temperature_unit == "F":
+                temperature = temperature * 9 / 5 + 32
+            # Avoid a misleading '-0.0' after calibration / rounding.
+            temperature = 0.0 if abs(temperature) < 0.05 else temperature
+            return f"{temperature:+.1f}°{scene.temperature_unit}", label
+        return f"--.-°{scene.temperature_unit}", label
+    if scene.kind == "humidity":
+        humidity = sensor.get("humidity_percent")
+        return (f"{humidity:.0f}%" if valid and humidity is not None else "--%"), label
+    raise ValueError(f"Unknown scene kind: {scene.kind}")
+
+
+def render_scene(scene: Any, size: tuple[int, int], now: datetime,
+                 sensor: dict, elapsed: float = 0.0) -> Image.Image:
+    width, height = size
+    image = Image.new("RGB", size, "black")
+    draw = ImageDraw.Draw(image)
+    text, label = scene_text(scene, now, sensor)
+    if label and height < 24:
+        # Even a short panel must distinguish demo/error data from a real sample.
+        text, label = f"{label} {text}", ""
+    margin = max(1, min(3, height // 16))
+    label_height = max(7, height // 6) if label and height >= 24 else 0
+    value_height = max(1, height - margin * 2 - label_height - (2 if label_height else 0))
+    font = _fit(text, width - margin * 2, value_height, scene.font,
+                fit_width=scene.kind != "text")
+    left, top, right, bottom = font.getbbox(text)
+    text_width, text_height = right - left, bottom - top
+    y = margin + (value_height - text_height) // 2 - top
+    if scene.kind == "text" and text_width > width - margin * 2:
+        gap = max(16, width // 4)
+        offset = int(max(0.0, elapsed) * 28) % (text_width + gap)
+        for x in (-offset, -offset + text_width + gap):
+            draw.text((x - left, y), text, font=font, fill=scene.color)
+    else:
+        draw.text(((width - text_width) // 2 - left, y), text, font=font, fill=scene.color)
+    if label_height:
+        label_font = _fit(label, width - 2 * margin, label_height, "mono")
+        ll, lt, lr, lb = label_font.getbbox(label)
+        draw.text(((width - (lr - ll)) // 2 - ll, height - margin - (lb - lt) - lt),
+                  label, font=label_font, fill="#ff9500")
+    return image
+
+
+def transition_frame(previous: Image.Image, current: Image.Image,
+                     progress: float, effect: str) -> Image.Image:
+    progress = max(0.0, min(1.0, progress))
+    if effect == "none" or progress >= 1:
+        return current
+    if effect == "fade":
+        return Image.blend(previous, current, progress)
+    if effect == "slide":
+        offset = round(current.width * progress)
+        result = Image.new("RGB", current.size, "black")
+        result.paste(previous, (-offset, 0))
+        result.paste(current, (current.width - offset, 0))
+        return result
+    raise ValueError(f"Unknown transition: {effect}")
+
+
+def render_test(size: tuple[int, int], pattern: str, cols: int, rows: int) -> Image.Image:
+    if pattern in ("red", "green", "blue", "white"):
+        color = {"red": "#ff0000", "green": "#00ff00", "blue": "#0000ff", "white": "#ffffff"}[pattern]
+        return Image.new("RGB", size, color)
+    if pattern != "grid":
+        raise ValueError("Unknown test pattern")
+    result = Image.new("RGB", size, "black")
+    draw = ImageDraw.Draw(result)
+    for y in range(0, size[1], rows):
+        for x in range(0, size[0], cols):
+            draw.rectangle((x, y, x + cols - 1, y + rows - 1), outline="#ff2d55")
+            number = str((y // rows) * (size[0] // cols) + x // cols + 1)
+            font = _fit(number, cols - 4, max(1, rows - 6), "mono")
+            l, t, r, b = font.getbbox(number)
+            draw.text((x + (cols - (r - l)) // 2 - l, y + (rows - (b - t)) // 2 - t),
+                      number, font=font, fill="#ffffff")
+            # Green top-left marker makes row orientation unambiguous.
+            draw.rectangle((x + 1, y + 1, x + 2, y + 2), fill="#00ff00")
+    return result

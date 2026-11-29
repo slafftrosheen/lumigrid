@@ -1,4 +1,4 @@
-__pycache__/
-.venv/
-state/
-runtime/
+/config/local.json
+/config/local.json.lock
+/config/.*.lock
+*.egg-info/
