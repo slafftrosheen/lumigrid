@@ -8,6 +8,7 @@ import logging
 import os
 from pathlib import Path
 import pwd
+import stat
 import sys
 
 from .config import AppConfig, ConfigStore, panel_geometry
@@ -28,13 +29,28 @@ def _drop_simulator_privileges(user: str | None) -> None:
     if not user:
         raise ValueError("Run the simulator without sudo, or configure LUMIGRID_DROP_USER")
     account = pwd.getpwnam(user)
-    if account.pw_uid == 0:
-        raise ValueError("The runtime user must not be root")
+    if account.pw_uid == 0 or account.pw_gid == 0:
+        raise ValueError("The runtime user and primary group must both be non-root")
     os.initgroups(account.pw_name, account.pw_gid)
     os.setgid(account.pw_gid)
     os.setuid(account.pw_uid)
     if os.geteuid() != account.pw_uid or os.getegid() != account.pw_gid:
         raise RuntimeError("Failed to drop simulator privileges")
+
+
+def _read_existing_config(path: Path) -> AppConfig:
+    """Read an atomic config snapshot without creating a lock as root."""
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    with os.fdopen(descriptor, "rb") as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise ValueError("Configuration must be a regular file with one link")
+        if info.st_size > ConfigStore.MAX_CONFIG_BYTES:
+            raise ValueError("Configuration exceeds the size limit")
+        raw = stream.read(ConfigStore.MAX_CONFIG_BYTES + 1)
+    if len(raw) > ConfigStore.MAX_CONFIG_BYTES:
+        raise ValueError("Configuration exceeds the size limit")
+    return AppConfig.model_validate_json(raw)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -52,7 +68,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.check_config:
             # Validation never creates files or locks, and never changes ownership.
-            config = AppConfig.model_validate_json(args.config.read_bytes())
+            config = _read_existing_config(args.config)
             width, height = panel_geometry(config.panels)
             print(f"Configuration valid: {config.panels.backend}, {width} × {height}, sensor {config.sensor.backend}")
             return 0
@@ -69,9 +85,9 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError("LUMIGRID_TOKEN must contain at least 24 characters")
         if token is None and not _loopback(args.host):
             raise ValueError("Set LUMIGRID_TOKEN before listening beyond loopback (the installer generates one)")
-        config = store.load()
-        if os.environ.get("LUMIGRID_REQUIRE_HUB75") == "1" and config.panels.backend != "hub75":
-            raise ValueError("Hardware service requires panels.backend=hub75; reinstall --simulate to switch modes")
+        # Installed services start as root for GPIO initialization in either
+        # saved mode. Do not create a root-owned configuration lock here.
+        config = _read_existing_config(store.path) if os.geteuid() == 0 else store.load()
         if config.panels.backend == "simulator":
             _drop_simulator_privileges(args.drop_user)
         from .drivers import make_output

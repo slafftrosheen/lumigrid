@@ -1,0 +1,27 @@
+[Unit]
+Description=Apply validated LumiGrid panel settings
+After=network.target
+ConditionPathExists=/var/lib/lumigrid-matrix/panel-apply-request.json
+
+[Service]
+Type=oneshot
+User=root
+Group=lumigrid
+WorkingDirectory=/opt/lumigrid-matrix/app
+ExecStart=/opt/lumigrid-matrix/venv/bin/python -m lumigrid_matrix.panel_apply process
+TimeoutStartSec=240
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
+ProtectSystem=strict
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ReadWritePaths=/var/lib/lumigrid-matrix /var/lib/lumigrid-matrix-control
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LockPersonality=true
+
+# No Requires/PartOf/BindsTo dependency on lumigrid-matrix.service: this worker
+# must survive restarting that fixed service and checking its local health.

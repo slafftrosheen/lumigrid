@@ -1,18 +1,21 @@
 """Protocol and native-boundary tests with injected hardware, never real GPIO."""
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 from PIL import Image
 
-from lumigrid_matrix.config import PanelConfig, SensorConfig
+from lumigrid_matrix.config import PanelConfig, SensorConfig, panel_geometry
 from lumigrid_matrix.drivers import (
     HardwareError,
     Hub75Output,
     SensorReadError,
     SHT2xSensor,
     SimulationOutput,
+    logical_size,
     sht2x_crc8,
 )
+from lumigrid_matrix.panel_options import panel_options
 
 
 class FakeIdentity:
@@ -37,6 +40,9 @@ class FakeOptions:
     led_rgb_sequence = panel_type = ""
     disable_hardware_pulsing = False
     show_refresh_rate = False
+    scan_mode = pwm_dither_bits = limit_refresh_rate_hz = 0
+    inverse_colors = disable_busy_waiting = False
+    daemon = rp1_pio = 0
     brightness = 1
     drop_privileges = False
     drop_priv_user = drop_priv_group = ""
@@ -74,6 +80,7 @@ class MatrixDriverTests(unittest.TestCase):
                 test.assertEqual(options.drop_priv_group, "778")
                 self.width, self.height = dimensions
                 self.brightness = options.brightness
+                self.luminanceCorrect = True
                 self.active = None
                 self.clear_count = 0
                 self.swap_count = 0
@@ -86,7 +93,9 @@ class MatrixDriverTests(unittest.TestCase):
                 self.clear_count += 1
 
             def CreateFrameCanvas(self):
-                return FakeCanvas()
+                canvas = FakeCanvas()
+                canvas.luminance_correction = self.luminanceCorrect
+                return canvas
 
             def SwapOnVSync(self, canvas):
                 self.swap_count += 1
@@ -181,6 +190,72 @@ class MatrixDriverTests(unittest.TestCase):
         output = self.output()
         self.assertTrue(self.created[-1].options.show_refresh_rate)
         output.close()
+
+    def test_complete_timing_colour_and_lifecycle_options_reach_native_driver(self):
+        self.panel = PanelConfig(
+            backend="hub75", confirmed=True, scan_mode=1, inverse_colors=True,
+            pwm_dither_bits=2, limit_refresh_rate_hz=120, disable_busy_waiting=True,
+            luminance_correction=False, gpio_slowdown=12, pwm_bits=9,
+            pwm_lsb_nanoseconds=170, rgb_sequence="BGR", panel_type="FM6127",
+        )
+        output = self.output()
+        matrix = self.created[-1]
+        for field, value in {
+            "scan_mode": 1, "inverse_colors": True, "pwm_dither_bits": 2,
+            "limit_refresh_rate_hz": 120, "disable_busy_waiting": True,
+            "gpio_slowdown": 12, "pwm_bits": 9, "pwm_lsb_nanoseconds": 170,
+            "led_rgb_sequence": "BGR", "panel_type": "FM6127",
+            "daemon": 0, "rp1_pio": 0,
+        }.items():
+            self.assertEqual(getattr(matrix.options, field), value, field)
+        self.assertFalse(matrix.luminanceCorrect)
+        self.assertFalse(output._canvas.luminance_correction)
+        output.close()
+
+    def test_unpatched_binding_is_rejected_before_gpio_or_identity_changes(self):
+        class UnpatchedOptions(FakeOptions):
+            def __getattribute__(self, name):
+                if name == "disable_busy_waiting":
+                    raise AttributeError(name)
+                return super().__getattribute__(name)
+        module = self.native()
+        module.RGBMatrixOptions = UnpatchedOptions
+        with self.assertRaisesRegex(HardwareError, "disable_busy_waiting"):
+            Hub75Output(self.panel, 25, "lumigrid", matrix_module=module,
+                        identity=self.identity, account_lookup=lambda user: self.account)
+        self.assertEqual(self.created, [])
+        self.assertIsNone(self.identity.groups)
+
+    def test_driver_and_simulator_delegate_dimensions_to_shared_geometry(self):
+        with patch("lumigrid_matrix.drivers.panel_geometry", return_value=(96, 160)):
+            self.assertEqual(logical_size(self.panel), (96, 160))
+            output = SimulationOutput(self.panel)
+            self.assertEqual((output.width, output.height), (96, 160))
+
+    def test_vertical_pipeline_geometry_is_checked_against_native_result(self):
+        self.panel = PanelConfig(backend="hub75", confirmed=True, chain_length=2,
+                                 parallel=1, pixel_mapper="V-mapper;Rotate:90")
+        expected = panel_geometry(self.panel)
+        self.assertEqual(expected, (128, 64))
+        output = self.output(dimensions=expected)
+        self.assertEqual(self.created[-1].options.pixel_mapper_config, self.panel.pixel_mapper)
+        self.assertEqual((output.width, output.height), expected)
+        output.close()
+
+    def test_catalog_contains_every_pinned_choice_and_marks_unavailable_build_modes(self):
+        catalog = panel_options()
+        mux = catalog["choices"]["multiplexing"]
+        self.assertEqual([item["value"] for item in mux], list(range(25)))
+        self.assertEqual(mux[19]["logical_height_factor"], 2)
+        self.assertEqual(mux[24]["name"], "P10Outdoor1R1G1-2-40x20")
+        mappings = {item["value"]: item for item in catalog["choices"]["mapping"]}
+        self.assertEqual(mappings["regular"]["max_parallel"], 3)
+        self.assertEqual(mappings["classic-pi1"]["max_parallel"], 1)
+        self.assertFalse(mappings["compute-module"]["available"])
+        self.assertEqual({item["name"] for item in catalog["pixel_mappers"]},
+                         {"Rotate", "Mirror", "U-mapper", "V-mapper", "StackToRow", "Remap"})
+        self.assertEqual(catalog["bounds"]["gpio_slowdown"]["max"], 60)
+        self.assertIn("disable_busy_waiting", catalog["defaults"])
 
     def test_frame_dimension_mismatch_is_rejected(self):
         output = self.output()

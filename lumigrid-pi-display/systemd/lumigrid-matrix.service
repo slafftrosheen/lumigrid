@@ -7,10 +7,11 @@ StartLimitBurst=5
 
 [Service]
 Type=simple
-User=lumigrid
+User=root
 Group=lumigrid
 WorkingDirectory=/opt/lumigrid-matrix/app
 EnvironmentFile=/etc/lumigrid-matrix/environment
+ExecStartPre=/opt/lumigrid-matrix/venv/bin/python -m lumigrid_matrix.panel_apply recover
 ExecStart=/opt/lumigrid-matrix/venv/bin/python -m lumigrid_matrix --config /var/lib/lumigrid-matrix/config.json
 Restart=on-failure
 RestartSec=3
@@ -21,13 +22,14 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths=/var/lib/lumigrid-matrix
+ReadWritePaths=/var/lib/lumigrid-matrix /var/lib/lumigrid-matrix-control
 LockPersonality=true
 
-# Hardware mode starts as root through a managed drop-in, then the native
-# driver drops to lumigrid before the HTTP listener starts. Do not add
+# Both backends start as root. The CLI drops simulator privileges itself;
+# the native driver drops hardware privileges before the HTTP listener starts.
+# This permits managed backend changes without rewriting the service. Do not add
 # PrivateDevices=true: HUB75 initialization needs /dev/mem. Do not use
-# StateDirectory here: changing User to root can re-own persisted config.
+# StateDirectory here: its root identity would re-own persisted config.
 
 [Install]
 WantedBy=multi-user.target

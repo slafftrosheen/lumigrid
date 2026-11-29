@@ -144,7 +144,7 @@ def transition_frame(previous: Image.Image, current: Image.Image,
     raise ValueError(f"Unknown transition: {effect}")
 
 
-def render_test(size: tuple[int, int], pattern: str, cols: int, rows: int) -> Image.Image:
+def render_test(size: tuple[int, int], pattern: str, cols: int, rows: int, *, layout: dict | None = None) -> Image.Image:
     if pattern in ("red", "green", "blue", "white"):
         color = {"red": "#ff0000", "green": "#00ff00", "blue": "#0000ff", "white": "#ffffff"}[pattern]
         return Image.new("RGB", size, color)
@@ -152,14 +152,30 @@ def render_test(size: tuple[int, int], pattern: str, cols: int, rows: int) -> Im
         raise ValueError("Unknown test pattern")
     result = Image.new("RGB", size, "black")
     draw = ImageDraw.Draw(result)
-    for y in range(0, size[1], rows):
-        for x in range(0, size[0], cols):
-            draw.rectangle((x, y, x + cols - 1, y + rows - 1), outline="#ff2d55")
-            number = str((y // rows) * (size[0] // cols) + x // cols + 1)
-            font = _fit(number, cols - 4, max(1, rows - 6), "mono")
-            l, t, r, b = font.getbbox(number)
-            draw.text((x + (cols - (r - l)) // 2 - l, y + (rows - (b - t)) // 2 - t),
-                      number, font=font, fill="#ffffff")
-            # Green top-left marker makes row orientation unambiguous.
-            draw.rectangle((x + 1, y + 1, x + 2, y + 2), fill="#00ff00")
+    tiles = layout["panels"] if layout is not None else [
+        {"x": x, "y": y, "width": cols, "height": rows,
+         "label": str((y // rows) * (size[0] // cols) + x // cols + 1)}
+        for y in range(0, size[1], rows) for x in range(0, size[0], cols)
+    ]
+    for tile in tiles:
+        if tile.get("discarded"):
+            continue
+        x, y, width, height = (tile[key] for key in ("x", "y", "width", "height"))
+        color = "#ffbf47" if tile.get("approximate") else "#ff2d55"
+        draw.rectangle((x, y, x + width - 1, y + height - 1), outline=color)
+        number = tile.get("label") or f'{tile["chain"] + 1}:{tile["index"] + 1}'
+        font = _fit(number, max(1, width - 4), max(1, height - 6), "mono")
+        l, t, r, b = font.getbbox(number)
+        draw.text((x + (width - (r - l)) // 2 - l, y + (height - (b - t)) // 2 - t),
+                  number, font=font, fill="#ffffff")
+        # The green corner represents the source panel's top-left, including
+        # its reflection and clockwise rotation. Approximate split bounds have
+        # no single orientation, so omit that marker instead of inventing one.
+        if not tile.get("approximate"):
+            corner = (1, 0) if tile.get("mirrored") else (0, 0)
+            for _ in range(tile.get("rotation", 0) // 90):
+                corner = (1 - corner[1], corner[0])
+            marker_x = x + (max(1, width - 3) if corner[0] else 1)
+            marker_y = y + (max(1, height - 3) if corner[1] else 1)
+            draw.rectangle((marker_x, marker_y, marker_x + 1, marker_y + 1), fill="#00ff00")
     return result

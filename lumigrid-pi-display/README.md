@@ -37,6 +37,15 @@ control the LED Node's PWM/addressable outputs.
 - Renderer heartbeat monitoring: a blocked output is reported as stalled even
   if its thread is alive. The dashboard identifies stale previews and compares
   the Pi's clock with the browser's clock to flag a possible offline clock error.
+- Complete [panel setup through the UI](docs/PANELS.md): one panel, two horizontal
+  or vertical panels, a 7 × 2 wall, and custom wiring/placement. Draft previews
+  use the same geometry calculations as the native driver adapter.
+- The pinned driver's available GPIO mappings, all 25 multiplex choices, all
+  six pixel mappers, row-address/scan modes, colour order, special panel ICs,
+  PWM depth/timing/dithering, refresh limiting and luminance correction.
+- **Save & apply** with automatic browser reconnection and a separate managed
+  service that restores previous hardware settings if the replacement fails
+  its startup health check. Scene/display preferences survive that rollback.
 
 The repository records **Joy-IT LED-Matrix01 panels: 64 × 64 pixels each**, in
 seven columns and two rows. The default canvas therefore matches the recorded
@@ -61,8 +70,9 @@ clock/temperature preferences and wiring parameters in a new config; it never
 changes old state or reuses the old password. The new installer refuses to run
 alongside active or enabled legacy services.
 
-The current application uses one service. Restarting it restarts both rendering
-and HTTP; the retained legacy implementation has separate processes. Sensor I/O
+The current application uses one rendering/HTTP service plus a short-lived
+managed apply helper. Restarting the display restarts rendering and HTTP; the
+retained legacy implementation has separate processes. Sensor I/O
 is still isolated in its own thread, and ordinary HTTP request errors do not
 stop the renderer. A failed sensor scene shows an explicit placeholder; the
 legacy implementation instead skipped temperature and held the clock.
@@ -77,6 +87,12 @@ git clone https://github.com/slafftrosheen/lumigrid.git
 cd lumigrid/lumigrid-pi-display
 sudo bash install.sh --simulate --hotspot-on-reboot
 ```
+
+On the supported Pi 4/Trixie ARM64 target, this also builds the pinned native
+driver while leaving GPIO output disabled. You can then select HUB75 in the
+dashboard without reinstalling. Host simulator installations skip the native
+build. `--without-hub75` explicitly skips it; `--with-hub75` requests it on a
+supported Pi when updating an earlier installation.
 
 The hotspot uses the Pi's configured Wi-Fi country; set the actual installation
 country through Raspberry Pi Imager or `raspi-config` first. The installer
@@ -113,8 +129,10 @@ real controls and preview output, but the simulator does not drive GPIO.
 
 The **Save changes** action applies the draft brightness/power, playlist and
 schedule settings. Pause/resume, next scene, show scene and diagnostic buttons
-are immediate controls. Hardware connection settings are saved for the next
-service start; the current output remains identified in the status panel.
+are immediate controls. **Panel setup → Save & apply** saves the complete draft
+and applies hardware connection settings through a managed service restart.
+**Save changes** alone leaves those settings pending for the next service start;
+the active output remains identified separately in the status panel.
 Duplicate/reorder scene actions edit the draft playlist. The **Connection**
 card reports observed network state independently of browser connectivity;
 saved hotspot details alone do not mean the radio is broadcasting.
@@ -145,13 +163,19 @@ An Adafruit single-chain HAT needs a different physical arrangement. The
 supported `U-mapper` option uses one even-length folded chain and requires the
 returning row's documented orientation; it is not a generic serpentine mapper.
 
-Save the confirmed hardware settings through the dashboard, complete the
-documented OS/audio/I²C setup and reboot if needed, then run:
+Complete the documented OS/audio/I²C setup and reboot if needed. For an existing
+0.2 installation, update the service and build native support once:
 
 ```bash
 cd lumigrid/lumigrid-pi-display
-sudo bash install.sh --hub75
+sudo bash install.sh --with-hub75
 ```
+
+Then open **Panel setup**, choose the arrangement and actual driver settings,
+select **HUB75**, confirm the wiring, and use **Save & apply**. A current managed
+installation with native support needs no shell command for later backend,
+panel, topology or sensor-connection changes. See [PANELS.md](docs/PANELS.md)
+for one/two-panel recipes, custom placement and the complete option reference.
 
 Start with one panel (`chain_length=1`, `parallel=1`), then one row, then the
 full 7 × 2 layout. Enable **Log panel refresh rate** during commissioning and
@@ -159,8 +183,11 @@ read the service journal; disable it for normal operation. The initial Joy-IT
 timing profile uses slowdown 2 and 7 PWM bits, both adjustable after measurement.
 
 The installer builds the native Python binding from the pinned upstream commit
-`a8dd6854580b7e2b18d0f697cec94415dd8824cd`. Hardware mode starts as root solely
-to initialize GPIO. The application initializes the service account's groups,
+`a8dd6854580b7e2b18d0f697cec94415dd8824cd`, with a checked, minimal Python-binding
+patch exposing the existing C++ `disable_busy_waiting` option. The managed
+service starts as root for recovery and, when selected, GPIO initialization.
+The simulator drops privileges before creating output. The native adapter
+initializes the service account's groups,
 requests the native UID/GID drop, and verifies it before starting HTTP. The
 network server refuses to run as root.
 Keep Ethernet connected for dependency downloads if the Wi-Fi radio is already
@@ -172,15 +199,17 @@ compatible I²C. It uses bus 1, address `0x40` by default. This does not establi
 the FS400 probe's wire colors or supply voltage. Start with clock output and
 panel diagnostics, then check real temperature/humidity against a reference.
 
-For changes to panel geometry/mapping or sensor backend/bus/address, restart:
+For a manual restart outside the UI apply/rollback transaction:
 
 ```bash
 sudo systemctl restart lumigrid-matrix
 ```
 
-**Switching between simulator and HUB75 also changes the service launch
-identity:** after saving the new backend, rerun `install.sh --simulate` or
-`install.sh --hub75`. A plain restart is insufficient for that mode switch.
+The managed service supports both simulator and HUB75 startup. The dashboard
+reports native-driver availability and disables managed apply when the helper
+is absent, as on a standalone development server. A healthy startup cannot
+prove that the selected scan pattern, colour order or cable direction is right;
+use the timed orientation and RGB tests on the actual panels.
 
 ## Local development without a Pi
 
@@ -213,6 +242,8 @@ absent. Invalid existing files cause an error and are preserved.
 | Path on Pi | Purpose |
 | --- | --- |
 | `/var/lib/lumigrid-matrix/config.json` | Durable display and sensor settings |
+| `/var/lib/lumigrid-matrix/panel-apply-request.json` | Temporary revision-bound request from the authenticated UI |
+| `/var/lib/lumigrid-matrix-control/` | Root-owned apply status, capabilities and last verified hardware checkpoint |
 | `/etc/lumigrid-matrix/environment` | Access key, bind address, port and runtime identity |
 | `/etc/lumigrid-matrix/hotspot.json` | Root-only Wi-Fi credentials and managed profile identity |
 | `/etc/lumigrid-matrix/hotspot-public.json` | Non-secret connection details for the dashboard |
@@ -226,13 +257,15 @@ sudo journalctl -u lumigrid-matrix -f
 curl --fail http://127.0.0.1:8080/healthz
 ```
 
-To update, pull the repository and rerun the installer for the current output
-mode. Existing config and credentials are retained. `--config FILE` supplies
+To update, pull the repository and rerun the installer. It preserves the saved
+output backend unless an explicit mode is requested; explicit modes must match
+the saved configuration. Existing config and credentials are retained. `--config FILE` supplies
 initial settings only; it does not overwrite a prior installation.
 `--no-start` stages and activates a release but leaves the service stopped. A
 new service is not enabled; an existing enabled state is preserved, so that
-service returns on the next reboot. Hotspot setup cannot be combined with
-`--no-start`.
+service returns on the next reboot. Managed UI apply remains disabled until a
+successful installation/start enables its helper. Rerun the installer without
+`--no-start` when ready. Hotspot setup cannot be combined with `--no-start`.
 
 The installer restores the previous code/service definition if activation
 fails. It does **not** undo settings the operator saved before the update. If
@@ -275,6 +308,11 @@ enable cross-origin controls.
 | `GET /api/frame.png` | Latest rendered preview with effective brightness |
 | `GET /api/config` | `{config, revision, restart_required}` |
 | `PUT /api/config` | Save `{config, revision}`; stale revisions return HTTP 409 |
+| `GET /api/panels/options` | Exact pinned driver catalog, limits and managed-apply capabilities |
+| `GET /api/panels/state` | Active hardware settings, mapped physical panel layout and apply job status |
+| `POST /api/panels/validate` | Validate/normalize `{config}` draft, dimensions and warnings without saving or GPIO |
+| `POST /api/panels/preview` | Render a numbered PNG of a validated draft layout without changing output |
+| `POST /api/panels/apply` | Queue the already-saved `{revision}`; HTTP 202, brief restart and startup rollback |
 | `POST /api/control` | Pause/resume/next/show/test/stop_test; never invokes shell commands |
 
 Examples of control bodies:
@@ -296,6 +334,9 @@ ports on a router or configure a cloud tunnel.
 
 - Panel settings and sensor connection fields are captured at startup. The UI
   reports pending changes and shows the **active** output mode and dimensions.
+- An accepted apply job blocks API saves while queued/running. A failed startup
+  restores only panel settings and sensor backend/bus/address, preserving other
+  preferences. A newer manual config edit is never overwritten by rollback.
 - Sensor polling is isolated from rendering; communication errors cannot be
   turned into a successful sample. A stale/error sample is withheld from both
   the primary status values and LED temperature/humidity scenes.
@@ -314,5 +355,5 @@ electrical constraints and physical acceptance checks. Upstream driver licensing
 is separate from this application; review its provided license when bundling or
 distributing the native dependency.
 
-The [validation record](docs/VALIDATION.md) distinguishes the 73 passing host
-tests and live API/DOM checks from browser and physical-Pi work still pending.
+The [validation record](docs/VALIDATION.md) distinguishes host tests and live
+API/DOM checks from browser and physical-Pi work still pending.

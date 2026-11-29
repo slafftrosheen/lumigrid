@@ -5,6 +5,7 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 import hmac
+import io
 import os
 from pathlib import Path
 import platform
@@ -19,7 +20,11 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from . import __version__
 from .config import AppConfig, ConfigConflict, ConfigStore
+from .geometry import panel_layout
 from .network import NetworkMonitor
+from .panel_apply import ApplyError, PanelApplyCoordinator
+from .panel_options import panel_options
+from .render import render_test
 from .runtime import MatrixRuntime
 
 MAX_REQUEST_BYTES = 64 * 1024
@@ -65,6 +70,16 @@ class ConfigUpdate(BaseModel):
     revision: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 
 
+class PanelDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    config: dict
+
+
+class PanelApplyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    revision: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+
+
 class ControlCommand(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
     action: Literal["pause", "resume", "next", "show", "test", "stop_test"]
@@ -74,11 +89,13 @@ class ControlCommand(BaseModel):
 
 
 def create_app(runtime: MatrixRuntime, store: ConfigStore, *, token: str | None,
-               network_monitor: NetworkMonitor | None = None) -> FastAPI:
+               network_monitor: NetworkMonitor | None = None,
+               panel_apply: PanelApplyCoordinator | None = None) -> FastAPI:
     """The CLI permits missing auth only on an explicitly loopback listener."""
     configuration_lock = threading.RLock()
     bearer = HTTPBearer(auto_error=False)
     network = network_monitor if network_monitor is not None else NetworkMonitor()
+    hardware_apply = panel_apply if panel_apply is not None else PanelApplyCoordinator(store)
 
     @asynccontextmanager
     async def lifespan(_app):
@@ -146,6 +163,58 @@ def create_app(runtime: MatrixRuntime, store: ConfigStore, *, token: str | None,
         # read the root-only hotspot password; display work remains independent.
         return network.status()
 
+    @app.get("/api/panels/options", dependencies=protected)
+    def hardware_options():
+        return {**panel_options(), "capabilities": hardware_apply.capabilities()}
+
+    @app.get("/api/panels/state", dependencies=protected)
+    def hardware_state():
+        return {**runtime.hardware_state(), "apply": hardware_apply.status()}
+
+    def validate_draft(draft: PanelDraft):
+        try:
+            # Preview never opens GPIO or persists settings. All validation
+            # except physical wiring confirmation remains mandatory here.
+            config = AppConfig.model_validate(draft.config, context={"preview": True})
+        except ValidationError as exc:
+            raise HTTPException(422, exc.errors(include_context=False, include_url=False)) from exc
+        return config, panel_layout(config.panels)
+
+    @app.post("/api/panels/validate", dependencies=protected)
+    def hardware_validate(draft: PanelDraft):
+        config, layout = validate_draft(draft)
+        active = runtime.hardware_state()
+        proposed = {"panels": config.panels.model_dump(mode="json"),
+                    "sensor_connection": {key: getattr(config.sensor, key)
+                                          for key in active["active"]["sensor_connection"]}}
+        return {"config": config.model_dump(mode="json"), "layout": layout,
+                "warnings": layout["warnings"],
+                "confirmation_required": config.panels.backend == "hub75" and not config.panels.confirmed,
+                "restart_required": proposed != active["active"], "active_layout": active["layout"]}
+
+    @app.post("/api/panels/preview", dependencies=protected)
+    def hardware_preview(draft: PanelDraft):
+        config, layout = validate_draft(draft)
+        preview = render_test((layout["width"], layout["height"]), "grid",
+                              config.panels.cols, config.panels.rows, layout=layout)
+        buffer = io.BytesIO()
+        preview.save(buffer, format="PNG")
+        return Response(buffer.getvalue(), media_type="image/png")
+
+    @app.post("/api/panels/apply", dependencies=protected, status_code=202)
+    def hardware_restart(request: PanelApplyRequest):
+        # The same lock covers normal saves and request publication; an
+        # accepted revision cannot race a save already in this API process.
+        with configuration_lock:
+            try:
+                return hardware_apply.queue(request.revision)
+            except ApplyError as exc:
+                raise HTTPException(409, str(exc)) from exc
+            except (ValueError, ValidationError) as exc:
+                raise HTTPException(422, "Saved settings are invalid; reload before applying") from exc
+            except OSError as exc:
+                raise HTTPException(503, "Could not queue hardware apply; saved settings remain on disk") from exc
+
     @app.get("/api/diagnostics", dependencies=protected)
     def diagnostics():
         state = runtime.status()
@@ -163,6 +232,7 @@ def create_app(runtime: MatrixRuntime, store: ConfigStore, *, token: str | None,
             "system": {"os": platform.system(), "kernel": platform.release(),
                        "architecture": platform.machine(), "python": platform.python_version()},
             "runtime": safe_runtime, "network": network.status(),
+            "panels": {**runtime.hardware_state(), "apply": hardware_apply.status()},
             "contents": "Includes device addresses and Wi-Fi name. Excludes passwords, control keys, saved scenes and raw error logs.",
         }
         return JSONResponse(report, headers={"Content-Disposition": 'attachment; filename="lumigrid-diagnostics.json"'})
@@ -184,6 +254,8 @@ def create_app(runtime: MatrixRuntime, store: ConfigStore, *, token: str | None,
     @app.put("/api/config", dependencies=protected)
     def put_config(update: ConfigUpdate):
         with configuration_lock:
+            if hardware_apply.busy():
+                raise HTTPException(409, "Hardware apply is in progress; wait for the controller to reconnect before saving")
             try:
                 config, revision = store.save(update.config, update.revision)
             except ConfigConflict as exc:

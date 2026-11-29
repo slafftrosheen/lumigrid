@@ -12,12 +12,16 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import stat
 import tempfile
 import threading
 from typing import Annotated, Iterator, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
+
+from .geometry import MAX_DIMENSION, MAX_MAPPER_LENGTH, canonicalize_mapper, panel_geometry
+from .panel_options import HARDWARE_MAPPINGS, MAPPING_PARALLEL_LIMITS, MULTIPLEXERS
 
 
 class SettingsModel(BaseModel):
@@ -28,55 +32,56 @@ class SettingsModel(BaseModel):
 
 class PanelConfig(SettingsModel):
     backend: Literal["simulator", "hub75"] = "simulator"
-    cols: Annotated[int, Field(ge=16, le=128, multiple_of=8)] = 64
-    rows: Literal[8, 16, 32, 64] = 64
-    chain_length: Annotated[int, Field(ge=1, le=32)] = 7
+    cols: Annotated[int, Field(ge=16, le=MAX_DIMENSION)] = 64
+    rows: Annotated[int, Field(ge=8, le=64, multiple_of=2)] = 64
+    chain_length: Annotated[int, Field(ge=1, le=255)] = 7
     parallel: Annotated[int, Field(ge=1, le=3)] = 2
-    mapping: Literal["regular", "adafruit-hat", "adafruit-hat-pwm"] = "regular"
-    pixel_mapper: Literal["", "U-mapper"] = ""
-    gpio_slowdown: Annotated[int, Field(ge=0, le=6)] = 2
-    multiplexing: Annotated[int, Field(ge=0, le=20)] = 0
+    mapping: Literal[
+        "regular", "adafruit-hat", "adafruit-hat-pwm", "regular-pi1", "classic", "classic-pi1"
+    ] = "regular"
+    pixel_mapper: Annotated[str, Field(max_length=MAX_MAPPER_LENGTH)] = ""
+    gpio_slowdown: Annotated[int, Field(ge=0, le=60)] = 2
+    multiplexing: Annotated[int, Field(ge=0, le=24)] = 0
     row_address_type: Annotated[int, Field(ge=0, le=5)] = 0
+    scan_mode: Annotated[int, Field(ge=0, le=1)] = 0
     pwm_bits: Annotated[int, Field(ge=1, le=11)] = 7
     pwm_lsb_nanoseconds: Annotated[int, Field(ge=50, le=3000)] = 130
+    pwm_dither_bits: Annotated[int, Field(ge=0, le=2)] = 0
+    limit_refresh_rate_hz: Annotated[int, Field(ge=0, le=2**31 - 1)] = 0
     rgb_sequence: Literal["RGB", "RBG", "GRB", "GBR", "BRG", "BGR"] = "RGB"
     panel_type: Literal["", "FM6126A", "FM6127"] = ""
+    inverse_colors: bool = False
+    luminance_correction: bool = True
+    disable_busy_waiting: bool = False
     disable_hardware_pulsing: bool = False
     show_refresh_rate: bool = False
     confirmed: bool = False
 
-    @field_validator("rows", mode="before")
+    @field_validator("pixel_mapper")
     @classmethod
-    def integer_rows(cls, value: object) -> object:
-        # Literal[8, ...] alone accepts 8.0 in Pydantic, even in strict mode.
-        if isinstance(value, bool) or not isinstance(value, int):
-            raise ValueError("panel rows must be an integer")
-        return value
+    def normalize_mapper(cls, value: str) -> str:
+        return canonicalize_mapper(value)
 
     @model_validator(mode="after")
-    def validate_wiring(self) -> PanelConfig:
-        if self.backend == "hub75" and not self.confirmed:
+    def validate_wiring(self, info: ValidationInfo) -> PanelConfig:
+        preview = isinstance(info.context, dict) and info.context.get("preview") is True
+        if self.backend == "hub75" and not self.confirmed and not preview:
             raise ValueError("confirm the HUB75 panel and adapter settings before enabling output")
-        if self.mapping.startswith("adafruit-") and self.parallel != 1:
-            raise ValueError("Adafruit HAT mappings support one parallel chain")
-        if self.pixel_mapper == "U-mapper" and (
-            self.parallel != 1 or self.chain_length % 2 != 0
-        ):
-            raise ValueError("U-mapper needs one parallel chain with an even panel count")
-        width, height = panel_geometry(self)
-        if width > 4096 or height > 256 or width * height > 262144:
-            raise ValueError("logical display must fit within 4096 x 256 and 262144 pixels")
+        if self.parallel > MAPPING_PARALLEL_LIMITS[self.mapping]:
+            raise ValueError(f"{self.mapping} supports at most {MAPPING_PARALLEL_LIMITS[self.mapping]} parallel chain(s)")
+        row_divisor = MULTIPLEXERS[self.multiplexing]["row_divisor"]
+        if self.rows % (2 * row_divisor) or self.rows // row_divisor < 4:
+            raise ValueError(f"multiplexing {self.multiplexing} requires rows divisible by {2 * row_divisor}, with at least {4 * row_divisor} rows")
+        if self.multiplexing == 6 and self.rows != 32:
+            raise ValueError("multiplexing 6 (coreman) requires 32 rows in the pinned driver")
+        if self.multiplexing == 9 and self.rows != 16:
+            raise ValueError("multiplexing 9 (P10-128x4-Z) requires 16 rows in the pinned driver")
+        mapping = next(item for item in HARDWARE_MAPPINGS if item["value"] == self.mapping)
+        if ("E" not in mapping["address_lines"] and self.rows // row_divisor > 32
+                and self.row_address_type in (0, 4)):
+            raise ValueError(f"{self.mapping} has no E address pin for this effective row count and row_address_type")
+        panel_geometry(self)
         return self
-
-
-def panel_geometry(config: PanelConfig) -> tuple[int, int]:
-    """Return the logical dimensions after the supported pixel mapper."""
-
-    width = config.cols * config.chain_length
-    height = config.rows * config.parallel
-    if config.pixel_mapper == "U-mapper":
-        return width // 2, height * 2
-    return width, height
 
 
 class SensorConfig(SettingsModel):
@@ -179,14 +184,12 @@ class AppConfig(SettingsModel):
             raise ValueError("scene IDs must be unique")
         if not any(scene.enabled for scene in self.scenes):
             raise ValueError("at least one scene must be enabled")
-        if (
-            self.panels.backend == "hub75"
-            and self.panels.mapping == "regular"
-            and self.panels.parallel == 3
-            and self.sensor.backend == "sht2x"
-            and self.sensor.i2c_bus == 1
-        ):
-            raise ValueError("the third regular HUB75 chain uses GPIO2/3 and conflicts with I2C bus 1")
+        if self.panels.backend == "hub75" and self.sensor.backend == "sht2x":
+            mapping = next(item for item in HARDWARE_MAPPINGS if item["value"] == self.panels.mapping)
+            conflict_at = mapping.get(f"i2c_bus{self.sensor.i2c_bus}_conflict_at_parallel")
+            if conflict_at is not None and self.panels.parallel >= conflict_at:
+                pins = "GPIO2/3" if self.sensor.i2c_bus == 1 else "GPIO0/1"
+                raise ValueError(f"{self.panels.mapping} with {self.panels.parallel} parallel chain(s) uses {pins} and conflicts with I2C bus {self.sensor.i2c_bus}")
         return self
 
 
@@ -219,8 +222,11 @@ class ConfigStore:
     def _locked(self) -> Iterator[None]:
         with self._thread_lock:
             self.path.parent.mkdir(mode=0o750, parents=True, exist_ok=True)
-            descriptor = os.open(self._lock_path, os.O_CREAT | os.O_RDWR | os.O_CLOEXEC, 0o600)
+            descriptor = os.open(self._lock_path, os.O_CREAT | os.O_RDWR | os.O_CLOEXEC | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
             try:
+                info = os.fstat(descriptor)
+                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                    raise ValueError("Invalid configuration lock file")
                 fcntl.flock(descriptor, fcntl.LOCK_EX)
                 yield
             finally:
@@ -262,7 +268,13 @@ class ConfigStore:
 
     def _read_locked(self) -> tuple[AppConfig, bytes]:
         try:
-            with self.path.open("rb") as handle:
+            descriptor = os.open(self.path, os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW | os.O_NONBLOCK)
+            with os.fdopen(descriptor, "rb") as handle:
+                info = os.fstat(handle.fileno())
+                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                    raise ValueError("Invalid configuration file")
+                if info.st_size > self.MAX_CONFIG_BYTES:
+                    raise ValueError(f"configuration exceeds {self.MAX_CONFIG_BYTES} bytes")
                 raw = handle.read(self.MAX_CONFIG_BYTES + 1)
         except FileNotFoundError:
             config = AppConfig()

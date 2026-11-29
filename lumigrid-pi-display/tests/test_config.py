@@ -2,6 +2,7 @@
 
 from concurrent.futures import ThreadPoolExecutor
 import json
+import os
 from pathlib import Path
 import stat
 import tempfile
@@ -35,6 +36,11 @@ class ModelTests(unittest.TestCase):
         self.assertEqual((first.panels.gpio_slowdown, first.panels.pwm_bits), (2, 7))
         self.assertFalse(first.panels.confirmed)
         self.assertFalse(first.panels.show_refresh_rate)
+        self.assertTrue(first.panels.luminance_correction)
+        self.assertFalse(first.panels.inverse_colors)
+        self.assertFalse(first.panels.disable_busy_waiting)
+        self.assertEqual((first.panels.scan_mode, first.panels.pwm_dither_bits,
+                          first.panels.limit_refresh_rate_hz), (0, 0, 0))
         self.assertEqual((first.display.brightness, first.display.night.brightness), (25, 8))
         self.assertEqual([scene.kind for scene in first.scenes if scene.enabled], ["clock", "temperature"])
         self.assertEqual([(scene.duration, scene.color) for scene in first.scenes if scene.enabled],
@@ -42,6 +48,7 @@ class ModelTests(unittest.TestCase):
         reference_path = Path(__file__).resolve().parents[1] / "config" / "defaults.json"
         reference = AppConfig.model_validate_json(reference_path.read_bytes())
         self.assertEqual(reference, first)
+        self.assertEqual(json.loads(reference_path.read_bytes()), first.model_dump(mode="json"))
         first.scenes[0].color = "#ffffff"
         self.assertNotEqual(first.scenes[0].color, second.scenes[0].color)
 
@@ -59,8 +66,8 @@ class ModelTests(unittest.TestCase):
             {"mapping": "adafruit-hat", "parallel": 2},
             {"cols": 128, "chain_length": 32, "rows": 64, "parallel": 3},
             {"rgb_sequence": "RRG"},
-            {"rows": 24},
-            {"cols": 23},
+            {"rows": 25},
+            {"cols": 15},
         ]
         for values in invalid:
             with self.subTest(values=values), self.assertRaises(ValidationError):
@@ -68,6 +75,82 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(PanelConfig(backend="hub75", confirmed=True).backend, "hub75")
         self.assertEqual(PanelConfig(mapping="adafruit-hat", parallel=1).parallel, 1)
         self.assertTrue(PanelConfig(show_refresh_rate=True).show_refresh_rate)
+
+    def test_full_driver_options_and_backward_compatible_defaults(self):
+        original_fields = AppConfig().model_dump()
+        for name in ("scan_mode", "inverse_colors", "pwm_dither_bits", "limit_refresh_rate_hz",
+                     "luminance_correction", "disable_busy_waiting"):
+            del original_fields["panels"][name]
+        self.assertEqual(AppConfig.model_validate(original_fields), AppConfig())
+        config = PanelConfig(cols=160, rows=40, chain_length=1, parallel=1,
+                             scan_mode=1, inverse_colors=True, pwm_dither_bits=2,
+                             limit_refresh_rate_hz=240, gpio_slowdown=60,
+                             disable_busy_waiting=True, luminance_correction=False,
+                             mapping="classic", multiplexing=22)
+        self.assertEqual(panel_geometry(config), (160, 40))
+        self.assertTrue(config.disable_busy_waiting)
+        for field, value in (("scan_mode", 2), ("pwm_dither_bits", 3),
+                             ("limit_refresh_rate_hz", -1), ("limit_refresh_rate_hz", 2**31),
+                             ("gpio_slowdown", 61), ("multiplexing", 25), ("chain_length", 256),
+                             ("inverse_colors", 1), ("luminance_correction", "false"),
+                             ("disable_busy_waiting", "true"), ("scan_mode", True)):
+            with self.subTest(field=field, value=value), self.assertRaises(ValidationError):
+                PanelConfig(**{field: value})
+
+    def test_draft_preview_relaxes_only_hardware_confirmation(self):
+        draft = AppConfig().model_dump()
+        draft["panels"].update(backend="hub75", confirmed=False, chain_length=2, parallel=1,
+                               pixel_mapper="rotate:-450")
+        preview = AppConfig.model_validate(draft, context={"preview": True})
+        self.assertFalse(preview.panels.confirmed)
+        self.assertEqual(preview.panels.pixel_mapper, "Rotate:270")
+        with self.assertRaisesRegex(ValidationError, "confirm"):
+            AppConfig.model_validate(preview.model_dump())
+        for invalid in ({"cols": 15}, {"mapping": "adafruit-hat", "parallel": 2},
+                        {"pixel_mapper": "Rotate:45"}):
+            candidate = {**draft, "panels": {**draft["panels"], **invalid}}
+            with self.subTest(invalid=invalid), self.assertRaises(ValidationError):
+                AppConfig.model_validate(candidate, context={"preview": True})
+        draft["panels"].update(parallel=3, mapping="regular")
+        draft["sensor"]["backend"] = "sht2x"
+        with self.assertRaisesRegex(ValidationError, "GPIO2/3"):
+            AppConfig.model_validate(draft, context={"preview": True})
+
+    def test_mapping_parallel_limits_and_legacy_i2c_conflicts(self):
+        for mapping in ("regular", "classic"):
+            self.assertEqual(PanelConfig(mapping=mapping, parallel=3, rows=32).parallel, 3)
+        for mapping in ("adafruit-hat", "adafruit-hat-pwm", "regular-pi1", "classic-pi1"):
+            self.assertEqual(PanelConfig(mapping=mapping, parallel=1, rows=32).parallel, 1)
+            with self.subTest(mapping=mapping), self.assertRaises(ValidationError):
+                PanelConfig(mapping=mapping, parallel=2)
+        for mapping, parallel, bus in (("classic", 3, 1), ("classic-pi1", 1, 1),
+                                       ("classic-pi1", 1, 0)):
+            data = AppConfig().model_dump()
+            data["panels"].update(backend="hub75", confirmed=True, mapping=mapping, parallel=parallel, rows=32)
+            data["sensor"].update(backend="sht2x", i2c_bus=bus)
+            with self.subTest(mapping=mapping, bus=bus), self.assertRaisesRegex(ValidationError, "conflicts"):
+                AppConfig.model_validate(data)
+        data["panels"]["mapping"] = "regular-pi1"
+        data["sensor"]["i2c_bus"] = 1
+        self.assertEqual(AppConfig.model_validate(data).sensor.backend, "sht2x")
+
+    def test_multiplex_validation_prevents_native_invalid_rows(self):
+        for mux, rows in ((1, 10), (7, 8), (7, 20), (6, 16), (9, 32), (19, 10)):
+            with self.subTest(mux=mux, rows=rows), self.assertRaises(ValidationError):
+                PanelConfig(multiplexing=mux, rows=rows)
+        for mux, rows in ((0, 10), (6, 32), (7, 24), (9, 16), (19, 16), (22, 40), (23, 20), (24, 20)):
+            with self.subTest(mux=mux, rows=rows):
+                self.assertEqual(PanelConfig(multiplexing=mux, rows=rows).rows, rows)
+
+    def test_legacy_mapping_without_e_requires_compatible_row_addressing(self):
+        for mapping in ("classic", "classic-pi1"):
+            for address_type in (0, 4):
+                with self.subTest(mapping=mapping, address_type=address_type), self.assertRaisesRegex(ValidationError, "E address pin"):
+                    PanelConfig(mapping=mapping, parallel=1, rows=64, row_address_type=address_type)
+            for address_type in (1, 3, 5):
+                self.assertEqual(PanelConfig(mapping=mapping, parallel=1, rows=64,
+                                             row_address_type=address_type).rows, 64)
+            self.assertEqual(PanelConfig(mapping=mapping, parallel=1, rows=64, multiplexing=1).rows, 64)
 
     def test_hardware_i2c_pin_conflict_is_rejected(self):
         data = AppConfig().model_dump()
@@ -140,6 +223,33 @@ class StoreTests(unittest.TestCase):
         self.path = Path(self.directory.name) / "device" / "config.json"
         self.store = ConfigStore(self.path)
 
+    def test_managed_config_rejects_symlinks_hardlinks_and_special_files(self):
+        self.store.load()
+        original = self.path.read_bytes()
+        target = self.path.with_name("operator-copy.json")
+        self.path.rename(target)
+        self.path.symlink_to(target)
+        with self.assertRaises(OSError):
+            self.store.load()
+        self.path.unlink()
+        os.link(target, self.path)
+        with self.assertRaises(ValueError):
+            self.store.load()
+        self.path.unlink()
+        os.mkfifo(self.path)
+        with self.assertRaises(ValueError):
+            self.store.load()
+        self.path.unlink()
+        self.assertEqual(target.read_bytes(), original)
+
+    def test_configuration_lock_cannot_follow_a_symlink(self):
+        self.store.load()
+        lock = self.path.with_name(".config.json.lock")
+        lock.unlink()
+        lock.symlink_to(self.path)
+        with self.assertRaises(OSError):
+            self.store.load()
+
     def test_creation_and_round_trip(self):
         config, revision = self.store.snapshot()
         self.assertEqual(len(revision), 64)
@@ -203,6 +313,15 @@ class StoreTests(unittest.TestCase):
         config.display.brightness = 101
         with self.assertRaises(ValidationError):
             self.store.save(config, revision)
+        self.assertEqual(self.store.snapshot()[1], revision)
+
+    def test_preview_confirmation_bypass_cannot_be_persisted(self):
+        config, revision = self.store.snapshot()
+        data = config.model_dump()
+        data["panels"]["backend"] = "hub75"
+        preview = AppConfig.model_validate(data, context={"preview": True})
+        with self.assertRaisesRegex(ValidationError, "confirm"):
+            self.store.save(preview, revision)
         self.assertEqual(self.store.snapshot()[1], revision)
 
     def test_failed_replace_keeps_previous_file_and_removes_temp(self):

@@ -17,16 +17,24 @@
     network: null, lastKnownNetwork: null, networkError: '', networkStale: true,
     networkLoading: false, networkTimer: null, networkUrl: '', networkSsid: '',
     networkInterfaceKey: null, diagnosticsBusy: false, previewProblem: '',
+    panelOptions: null, panelOptionsLoading: false, panelOptionsError: '',
+    panelState: null, panelStateLoading: false, panelStateTimer: null,
+    panelValidation: null, panelValidationSignature: '', panelLayoutSignature: '',
+    panelValidating: false, panelValidationError: '', panelValidationTimer: null, panelValidationSequence: 0,
+    panelPreviewBusy: false, panelPreviewUrl: null, panelPreviewSignature: '', draftLayoutKey: null,
+    panelApplyBusy: false, panelApplyPhase: '', panelApplyExpectedJob: null, panelApplyPreviousJob: null,
+    panelApplyRevision: null, panelApplyStarted: 0, panelApplyError: '', panelAttemptedConfig: null,
   };
   try { state.token = sessionStorage.getItem(tokenStorageKey) || ''; } catch (_) { /* Session storage may be disabled. */ }
 
   class ApiError extends Error {
-    constructor(message, status = 0) { super(message); this.status = status; }
+    constructor(message, status = 0, detail = null) { super(message); this.status = status; this.detail = detail; }
   }
 
   function errorText(payload, fallback) {
     const detail = payload && payload.detail;
     if (typeof detail === 'string') return detail;
+    if (detail && typeof detail.message === 'string') return detail.message;
     if (Array.isArray(detail)) {
       return detail.slice(0, 4).map((item) => {
         const path = (item.loc || []).filter((part) => part !== 'body' && part !== 'config').join(' › ');
@@ -34,6 +42,10 @@
       }).join(' · ');
     }
     return fallback;
+  }
+
+  function isRevisionConflict(error) {
+    return error.status === 409 && error.detail && typeof error.detail === 'object' && typeof error.detail.revision === 'string';
   }
 
   async function request(path, options = {}) {
@@ -55,7 +67,7 @@
       if (!response.ok) {
         let payload;
         try { payload = await response.json(); } catch (_) { payload = null; }
-        throw new ApiError(errorText(payload, `Device request failed (${response.status}).`), response.status);
+        throw new ApiError(errorText(payload, `Device request failed (${response.status}).`), response.status, payload?.detail);
       }
       if (image) {
         if (!response.headers.get('content-type')?.startsWith('image/')) throw new ApiError('The device did not return a preview image.');
@@ -299,12 +311,16 @@
     const wasConnected = state.connected;
     state.connected = connected;
     $('connection').className = `status-pill ${connected ? 'online' : 'offline'}`;
-    const label = connected ? 'Connected' : 'Reconnecting';
+    const applying = (state.panelApplyBusy && ['requesting', 'waiting'].includes(state.panelApplyPhase)) || ['queued', 'applying'].includes(state.panelState?.apply?.state);
+    const label = connected ? 'Connected' : applying ? 'Applying · reconnecting' : 'Reconnecting';
     if ($('connectionText').textContent !== label) $('connectionText').textContent = label;
     $('connectionIssue').hidden = connected || $('authDialog').open;
     if (!connected) {
       state.networkStale = true;
-      $('connectionDetail').textContent = detail || 'Checking the Raspberry Pi connection.';
+      setText('connectionIssueTitle', applying ? 'The display is restarting' : 'Connection unavailable');
+      $('connectionIssue').classList.toggle('notice-warning', applying);
+      $('connectionIssue').classList.toggle('notice-error', !applying);
+      $('connectionDetail').textContent = applying ? 'This page will reconnect and check whether the new setup was applied or the previous setup was restored.' : detail || 'Checking the Raspberry Pi connection.';
       $('displayStage').classList.add('frame-stale');
       $('previewIndicator').classList.remove('active');
       if (state.frameUrl) $('previewCaption').textContent = 'Connection lost · last received frame';
@@ -323,6 +339,12 @@
     if (connected && !wasConnected && !state.networkLoading) {
       clearTimeout(state.networkTimer);
       state.networkTimer = setTimeout(pollNetwork, 0);
+    }
+    if (connected && !wasConnected) {
+      loadPanelOptions();
+      clearTimeout(state.panelStateTimer);
+      state.panelStateTimer = setTimeout(pollPanelState, 0);
+      queuePanelValidation(0);
     }
     updateAvailability();
   }
@@ -346,6 +368,450 @@
     for (const part of parts) target = target[part];
     target[key] = value;
   }
+
+  function populateDraftFields() {
+    if (!state.draft) return;
+    document.querySelectorAll('[data-path]').forEach((field) => {
+      const value = pathValue(state.draft, field.dataset.path);
+      if (field.type === 'checkbox') field.checked = Boolean(value);
+      else {
+        if (field.tagName === 'SELECT' && value !== undefined && ![...field.options].some((option) => option.value === String(value))) {
+          const option = document.createElement('option');
+          option.value = String(value);
+          option.textContent = `Current: ${String(value) || 'standard'}`;
+          field.append(option);
+        }
+        field.value = value ?? '';
+      }
+    });
+  }
+
+  function populatePanelCatalog() {
+    const catalog = state.panelOptions;
+    if (!catalog) return;
+    document.querySelectorAll('[data-catalog]').forEach((field) => {
+      const selected = state.draft ? pathValue(state.draft, field.dataset.path) : field.value;
+      const choices = catalog.choices?.[field.dataset.catalog] || [];
+      field.replaceChildren();
+      for (const item of choices) {
+        const option = document.createElement('option');
+        option.value = String(item.value);
+        option.textContent = `${item.label}${item.available === false ? ' · not in this build' : ''}`;
+        option.disabled = item.available === false;
+        field.append(option);
+      }
+      if (selected !== undefined && ![...field.options].some((option) => option.value === String(selected))) {
+        const option = document.createElement('option');
+        option.value = String(selected);
+        option.textContent = `Unsupported value: ${selected}`;
+        option.disabled = true;
+        field.append(option);
+      }
+      field.value = selected ?? '';
+    });
+    for (const [name, limits] of Object.entries(catalog.bounds || {})) {
+      const field = [...document.querySelectorAll('[data-path]')].find((item) => item.dataset.path === `panels.${name}`);
+      if (!field) continue;
+      for (const [key, attribute] of [['min', 'min'], ['max', 'max'], ['step', 'step'], ['max_length', 'maxlength']]) {
+        if (limits[key] != null) field.setAttribute(attribute, String(limits[key]));
+      }
+    }
+    document.querySelectorAll('[data-note]').forEach((node) => { node.textContent = catalog.field_notes?.[node.dataset.note] || ''; });
+    const selectedMapper = $('mapperChoice').value;
+    $('mapperChoice').replaceChildren();
+    for (const mapper of catalog.pixel_mappers || []) {
+      const option = document.createElement('option');
+      option.value = mapper.name;
+      option.textContent = mapper.label;
+      $('mapperChoice').append(option);
+    }
+    if ([...$('mapperChoice').options].some((option) => option.value === selectedMapper)) $('mapperChoice').value = selectedMapper;
+    updateMapperHelp(true);
+    setText('panelDriverBuild', `${catalog.driver?.name || 'Matrix driver'} · ${String(catalog.driver?.revision || '').slice(0, 12)} · ${catalog.driver?.target || ''}`);
+    $('panelLockedOptions').replaceChildren();
+    for (const item of [...(catalog.locked_options || []), ...(catalog.unavailable_options || [])]) {
+      const li = document.createElement('li');
+      const name = document.createElement('strong');
+      name.textContent = item.name;
+      li.append(name, document.createTextNode(` — ${item.reason}`));
+      $('panelLockedOptions').append(li);
+    }
+    updatePanelBasics();
+  }
+
+  function updateMapperHelp(setExample = false) {
+    const item = state.panelOptions?.pixel_mappers?.find((mapper) => mapper.name === $('mapperChoice').value);
+    if (!item) return;
+    if (setExample) $('mapperStage').value = item.example;
+    setText('mapperDescription', `${item.description} Parameters: ${item.parameters}.`);
+  }
+
+  function panelPreset(panels) {
+    const mapper = panels.pixel_mapper.trim();
+    if (!mapper && panels.chain_length === 1 && panels.parallel === 1) return 'single';
+    if (!mapper && panels.chain_length === 2 && panels.parallel === 1) return 'two_horizontal';
+    if ((!mapper && panels.chain_length === 1 && panels.parallel === 2) || (mapper === 'V-mapper' && panels.chain_length === 2 && panels.parallel === 1)) return 'two_vertical';
+    if ((!mapper && panels.chain_length === 7 && panels.parallel === 2) || (mapper === 'U-mapper' && panels.chain_length === 14 && panels.parallel === 1)) return 'wall';
+    return 'custom';
+  }
+
+  function updatePanelBasics() {
+    if (!state.draft) return;
+    const panels = state.draft.panels;
+    const preset = panelPreset(panels);
+    document.querySelectorAll('[data-panel-preset]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.panelPreset === preset)));
+    const size = `${panels.cols}x${panels.rows}`;
+    $('panelResolutionPreset').value = [...$('panelResolutionPreset').options].some((option) => option.value === size) ? size : 'custom';
+    const mapper = panels.pixel_mapper.trim();
+    $('panelWiring').value = mapper === '' ? 'direct' : mapper === 'V-mapper' ? 'vertical' : mapper === 'U-mapper' ? 'u' : 'advanced';
+    const wiringHelp = {
+      direct: 'Each output drives one straight row. Two vertical panels use one panel on each of two parallel outputs.',
+      vertical: 'Each chain becomes a column. Two vertical panels can use one output and a chain of two; alternating panels are not flipped automatically.',
+      u: 'Each chain folds into two rows. Match the physical return-row orientation to the U layout; use the preview and orientation test.',
+      advanced: 'The custom pipeline below determines the final arrangement. Review the server-validated dimensions and panel placements.',
+    };
+    setText('panelWiringHelp', wiringHelp[$('panelWiring').value]);
+    const selectedMapping = state.panelOptions?.choices?.mapping?.find((item) => item.value === panels.mapping);
+    if (selectedMapping) $('parallel').max = String(selectedMapping.max_parallel);
+    const directOption = [...$('panelWiring').options].find((option) => option.value === 'direct');
+    const directUnavailable = selectedMapping?.max_parallel === 1 && ['two_vertical', 'wall'].includes(preset);
+    directOption.disabled = directUnavailable;
+    directOption.textContent = directUnavailable ? 'Straight rows · requires two parallel outputs' : 'Straight rows · one row per output';
+    if (directUnavailable && $('panelWiring').value === 'direct') {
+      setText('panelWiringHelp', `This arrangement needs two parallel outputs. The selected adapter supports one; choose ${preset === 'wall' ? 'U-shaped fold' : 'Vertical stack'} for a single chain, or select a compatible adapter.`);
+    }
+    for (const [choice, value, id] of [['mapping', panels.mapping, 'mappingHelp'], ['multiplexing', panels.multiplexing, 'multiplexingHelp'], ['row_address_type', panels.row_address_type, 'rowAddressHelp']]) {
+      const selected = state.panelOptions?.choices?.[choice]?.find((item) => item.value === value);
+      setText(id, selected?.description || 'Loading available driver options…');
+    }
+    const capabilities = state.panelOptions?.capabilities;
+    const nativeUnavailable = capabilities && (!capabilities.native_available || !capabilities.board_supported);
+    const nativeOption = [...$('panelBackend').options].find((option) => option.value === 'hub75');
+    if (nativeOption) nativeOption.disabled = Boolean(nativeUnavailable);
+    setText('panelNativeHelp', !capabilities ? 'Checking available output support…' : nativeUnavailable ? capabilities.reason || 'Native panel output is not available on this installation. Simulator setup and preview remain available.' : 'Hardware support is installed. Panel settings can be applied directly from this dashboard.');
+    setText('panelSetupSummary', panels.backend === 'hub75' ? 'HUB75 RGB output' : 'Simulator output');
+  }
+
+  function drawDraftLayout(layout) {
+    const key = JSON.stringify(layout || null);
+    if (key === state.draftLayoutKey) return;
+    state.draftLayoutKey = key;
+    const svg = $('draftLayoutSvg');
+    svg.replaceChildren();
+    if (!layout) return;
+    const ns = 'http://www.w3.org/2000/svg';
+    svg.setAttribute('viewBox', `0 0 ${layout.width} ${layout.height}`);
+    svg.setAttribute('aria-label', `${layout.physical_panel_count} physical panels on a ${layout.width} by ${layout.height} pixel canvas${layout.approximate ? '; panel bounds are approximate' : ''}`);
+    const colours = ['#ff2d55', '#00d4ff', '#ff9500'];
+    for (const panel of layout.panels || []) {
+      if (panel.discarded || ![panel.x, panel.y, panel.width, panel.height].every(Number.isFinite) || panel.width <= 0 || panel.height <= 0) continue;
+      const group = document.createElementNS(ns, 'g');
+      const title = document.createElementNS(ns, 'title');
+      title.textContent = `Chain ${panel.chain + 1}, panel ${panel.index + 1}${panel.rotation != null ? ` · ${panel.rotation}°` : ''}${panel.mirrored ? ' · mirrored' : ''}${panel.approximate ? ' · approximate bounds' : ''}`;
+      group.append(title);
+      const rectangle = document.createElementNS(ns, 'rect');
+      for (const name of ['x', 'y', 'width', 'height']) rectangle.setAttribute(name, String(panel[name]));
+      rectangle.setAttribute('fill', '#1d1d23');
+      rectangle.setAttribute('stroke', colours[panel.chain % colours.length]);
+      rectangle.setAttribute('stroke-width', String(Math.max(.5, Math.min(panel.width, panel.height) / 64)));
+      if (panel.approximate) rectangle.setAttribute('stroke-dasharray', '3 2');
+      group.append(rectangle);
+      const text = document.createElementNS(ns, 'text');
+      text.setAttribute('x', String(panel.x + panel.width / 2));
+      text.setAttribute('y', String(panel.y + panel.height / 2));
+      text.setAttribute('text-anchor', 'middle');
+      text.setAttribute('dominant-baseline', 'central');
+      text.setAttribute('fill', '#f5f5f7');
+      text.setAttribute('font-size', String(Math.max(3, Math.min(panel.width / 5, panel.height / 4, 32))));
+      text.setAttribute('font-family', 'monospace');
+      text.textContent = `${panel.chain + 1}:${panel.index + 1}`;
+      group.append(text);
+      if (!panel.approximate && Number.isFinite(panel.rotation)) {
+        let corner = panel.mirrored ? [1, 0] : [0, 0];
+        for (let turn = 0; turn < panel.rotation / 90; turn += 1) corner = [1 - corner[1], corner[0]];
+        const marker = document.createElementNS(ns, 'rect');
+        marker.setAttribute('x', String(panel.x + (corner[0] ? Math.max(1, panel.width - 3) : 1)));
+        marker.setAttribute('y', String(panel.y + (corner[1] ? Math.max(1, panel.height - 3) : 1)));
+        marker.setAttribute('width', '2');
+        marker.setAttribute('height', '2');
+        marker.setAttribute('fill', '#00ff00');
+        marker.setAttribute('class', 'panel-orientation-marker');
+        group.append(marker);
+      }
+      svg.append(group);
+    }
+  }
+
+  function renderPanelReview() {
+    if (!state.draft) return;
+    const signature = JSON.stringify(state.draft);
+    const panelSignature = JSON.stringify(state.draft.panels);
+    const currentValidation = signature === state.panelValidationSignature;
+    const layout = panelSignature === state.panelLayoutSignature ? state.panelValidation?.layout : null;
+    const active = state.panelState?.layout || state.status?.panel_layout;
+    setText('activePanelDimensions', active ? `${active.width} × ${active.height}` : state.status ? `${state.status.width} × ${state.status.height}` : '— × —');
+    setText('activePanelCount', active ? `${active.physical_panel_count} physical panels · ${state.panelState?.active?.panels?.backend || state.status?.mode || 'active'}` : 'Waiting for active setup');
+    setText('draftPanelDimensions', layout ? `${layout.width} × ${layout.height}` : '— × —');
+    setText('draftPanelCount', layout ? `${layout.physical_panel_count} physical panels${layout.approximate ? ' · approximate bounds' : ''}` : 'Awaiting validation');
+    const previewCurrent = state.panelPreviewUrl && state.panelPreviewSignature === signature;
+    $('draftPanelPreview').hidden = !previewCurrent;
+    $('draftLayoutSvg').hidden = Boolean(previewCurrent) || !layout;
+    $('draftLayoutEmpty').hidden = Boolean(layout || previewCurrent);
+    drawDraftLayout(layout);
+    setText('draftLayoutCaption', previewCurrent ? `Rendered draft preview · physical output is unchanged${layout?.approximate ? ' · panel bounds are approximate' : ''}` : layout ? `Labels show chain:panel; panel 1 is nearest the Pi. ${layout.approximate ? 'Outlines are approximate; check the warnings below.' : 'Green marks each panel’s original top-left corner. Preview only.'}` : 'Preview only · no changes to physical output');
+    const valid = currentValidation && !state.panelValidationError;
+    const needsConfirmation = state.draft.panels.backend === 'hub75' && !state.draft.panels.confirmed;
+    const text = state.panelValidating ? 'Checking panel setup…' : state.panelValidationError ? state.panelValidationError : valid ? needsConfirmation ? 'Preview is ready. Confirm the connected hardware before saving or applying.' : 'Setup validated. Review the arrangement before applying.' : !state.connected ? 'Reconnect to validate this draft.' : 'Draft changed. Waiting for validation…';
+    setText('panelValidationStatus', text);
+    $('panelValidationStatus').className = `setup-validation ${state.panelValidationError ? 'error' : valid && !needsConfirmation ? 'ready' : ''}`;
+    const warnings = currentValidation ? [...new Set([...(state.panelValidation?.warnings || []), ...(layout?.warnings || [])])] : [];
+    $('panelValidationWarnings').replaceChildren();
+    for (const warning of warnings) { const li = document.createElement('li'); li.textContent = warning; $('panelValidationWarnings').append(li); }
+    $('panelValidationWarnings').hidden = warnings.length === 0;
+    const capabilities = state.panelOptions?.capabilities;
+    const nativeMissing = state.draft.panels.backend === 'hub75' && capabilities && (!capabilities.native_available || !capabilities.board_supported);
+    setText('panelApplyHelp', !capabilities ? 'Checking whether this installation can apply panel settings…' : !capabilities.apply_available || nativeMissing ? capabilities.reason || 'This installation can preview and save settings, but managed hardware apply is unavailable.' : needsConfirmation ? 'Confirm the hardware settings above, then Save & apply. All edited settings are saved together.' : 'Saves all edited settings, restarts the display, then reconnects this page automatically.');
+    renderPanelApplyState();
+  }
+
+  function focusPanelError(error) {
+    const detail = Array.isArray(error.detail) ? error.detail : [];
+    const location = detail.find((item) => Array.isArray(item.loc))?.loc?.filter((item) => item !== 'body' && item !== 'config').join('.');
+    const field = [...document.querySelectorAll('[data-path]')].find((item) => item.dataset.path === location);
+    if (!field) return;
+    let parent = field.parentElement;
+    while (parent) { if (parent.tagName === 'DETAILS') parent.open = true; parent = parent.parentElement; }
+    field.setAttribute('aria-invalid', 'true');
+    field.focus({ preventScroll: true });
+    field.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+
+  async function validatePanels(config = state.draft) {
+    if (!config) throw new ApiError('Load the saved configuration first.');
+    const snapshot = clone(config), signature = JSON.stringify(snapshot);
+    const sequence = ++state.panelValidationSequence;
+    state.panelValidating = true;
+    state.panelValidationError = '';
+    renderPanelReview();
+    updateAvailability();
+    try {
+      const result = await request('/api/panels/validate', { method: 'POST', body: JSON.stringify({ config: snapshot }) });
+      if (sequence === state.panelValidationSequence && JSON.stringify(state.draft) === signature) {
+        state.panelValidation = result;
+        state.panelValidationSignature = signature;
+        state.panelLayoutSignature = JSON.stringify(snapshot.panels);
+        document.querySelectorAll('[data-path][aria-invalid="true"]').forEach((field) => field.removeAttribute('aria-invalid'));
+      }
+      return result;
+    } catch (error) {
+      if (sequence === state.panelValidationSequence && JSON.stringify(state.draft) === signature) state.panelValidationError = error.message;
+      throw error;
+    } finally {
+      if (sequence === state.panelValidationSequence) {
+        state.panelValidating = false;
+        renderPanelReview();
+        updateAvailability();
+      }
+    }
+  }
+
+  function queuePanelValidation(delay = 350) {
+    clearTimeout(state.panelValidationTimer);
+    if (!state.draft || !state.connected || state.panelApplyBusy) return;
+    if (JSON.stringify(state.draft) === state.panelValidationSignature && !state.panelValidationError) return;
+    state.panelValidationError = '';
+    renderPanelReview();
+    state.panelValidationTimer = setTimeout(() => {
+      validatePanels().catch((error) => { if (error.status === 401 || error.status === 403) handleFailure(error); });
+    }, delay);
+  }
+
+  async function loadPanelOptions() {
+    if (!state.connected || state.panelOptionsLoading) return;
+    state.panelOptionsLoading = true;
+    state.panelOptionsError = '';
+    updateAvailability();
+    try {
+      state.panelOptions = await request('/api/panels/options');
+      populatePanelCatalog();
+      queuePanelValidation(0);
+    } catch (error) {
+      state.panelOptionsError = 'The panel setup catalog could not be loaded. Other display controls remain available.';
+      if (error.status === 401 || error.status === 403) handleFailure(error);
+    } finally {
+      state.panelOptionsLoading = false;
+      $('panelCatalogIssue').hidden = !state.panelOptionsError;
+      setText('panelCatalogError', state.panelOptionsError);
+      renderPanelReview();
+      updateAvailability();
+    }
+  }
+
+  function renderPanelApplyState() {
+    const job = state.panelState?.apply;
+    let title = '', message = '';
+    if (state.panelApplyBusy) {
+      const phases = { validating: 'Checking setup', saving: 'Saving setup', requesting: 'Applying setup', waiting: 'Applying setup · reconnecting' };
+      title = phases[state.panelApplyPhase] || 'Applying setup';
+      message = state.panelApplyPhase === 'waiting' ? 'The display may go offline briefly. Keep this page open; it will verify the result after reconnecting.' : 'Your current settings are being checked before the display restarts.';
+    } else if (state.panelApplyPhase === 'unconfirmed') {
+      title = 'Apply result not confirmed';
+      message = state.panelApplyError;
+    } else if (state.panelApplyError) {
+      title = 'Setup could not be applied';
+      message = state.panelApplyError;
+    } else if (job?.state === 'rolled_back') {
+      title = 'Previous setup restored';
+      message = job.message || 'The attempted setup did not start successfully. The previous working settings were restored.';
+    } else if (job?.state === 'failed') {
+      title = 'Setup could not be applied';
+      message = job.message || 'Review the settings and device diagnostics before trying again.';
+    } else if (job?.state === 'applied') {
+      title = 'Panel setup applied';
+      message = job.message || 'The display is running with its applied settings. Use the orientation test to check the connected panels.';
+    } else if (job?.state === 'queued' || job?.state === 'applying') {
+      title = 'Panel setup is being applied';
+      message = job.message || 'A setup change is in progress. This page will update after the display reconnects.';
+    }
+    $('panelApplyNotice').hidden = !title;
+    $('panelApplyNotice').classList.toggle('error', Boolean(state.panelApplyError || ['rolled_back', 'failed'].includes(job?.state)));
+    setText('panelApplyTitle', title);
+    setText('panelApplyMessage', message);
+    $('reviewAttemptButton').hidden = !state.panelAttemptedConfig || state.panelApplyBusy || !(state.panelApplyError || ['rolled_back', 'failed'].includes(job?.state));
+  }
+
+  async function refreshPanelState() {
+    if (!state.connected || state.panelStateLoading || $('authDialog').open) return;
+    state.panelStateLoading = true;
+    try {
+      const previousJob = state.panelState?.apply;
+      const result = await request('/api/panels/state');
+      state.panelState = result;
+      const job = result.apply;
+      const matches = state.panelApplyExpectedJob ? job?.job_id === state.panelApplyExpectedJob : job?.job_id && job.job_id !== state.panelApplyPreviousJob && job.revision === state.panelApplyRevision;
+      if (['waiting', 'unconfirmed'].includes(state.panelApplyPhase) && matches && ['applied', 'rolled_back', 'failed'].includes(job.state)) {
+        state.panelApplyBusy = false;
+        state.panelApplyPhase = '';
+        state.panelApplyError = job.state === 'failed' ? job.message || 'The setup could not be applied.' : '';
+        if (!state.dirty) await loadConfiguration();
+        if (job.state === 'applied') toast('Panel setup applied. Check the connected panels with the orientation test.');
+        else toast(job.state === 'rolled_back' ? 'The previous setup was restored. Review the attempted settings before trying again.' : state.panelApplyError, true);
+      } else if (!state.panelApplyBusy && !state.dirty && previousJob?.job_id === job?.job_id && ['queued', 'applying'].includes(previousJob?.state) && ['applied', 'rolled_back', 'failed'].includes(job?.state)) {
+        await loadConfiguration();
+      }
+      renderPanelReview();
+      updateRestartNotice();
+    } catch (error) {
+      if (error.status === 401 || error.status === 403) handleFailure(error);
+    } finally { state.panelStateLoading = false; updateAvailability(); }
+  }
+
+  async function pollPanelState() {
+    try {
+      if (state.panelApplyBusy && state.panelApplyPhase === 'waiting' && Date.now() - state.panelApplyStarted > 270000) {
+        state.panelApplyBusy = false;
+        state.panelApplyPhase = 'unconfirmed';
+        state.panelApplyError = 'The apply result could not be confirmed. Reconnect to the display and check its current setup before retrying.';
+        renderPanelReview();
+        updateAvailability();
+      }
+      if (!document.hidden || state.panelApplyBusy) await refreshPanelState();
+    } finally {
+      clearTimeout(state.panelStateTimer);
+      state.panelStateTimer = setTimeout(pollPanelState, state.panelApplyBusy ? 1000 : document.hidden ? 15000 : 5000);
+    }
+  }
+
+  async function previewPanelSetup() {
+    if (!state.draft || !state.connected || state.panelPreviewBusy || state.panelApplyBusy) return;
+    if (showInvalidField()) return;
+    const snapshot = clone(state.draft), signature = JSON.stringify(snapshot);
+    state.panelPreviewBusy = true;
+    updateAvailability();
+    try {
+      await validatePanels(snapshot);
+      const blob = await request('/api/panels/preview', { method: 'POST', body: JSON.stringify({ config: snapshot }), image: true });
+      if (JSON.stringify(state.draft) !== signature) { toast('The draft changed while previewing. Preview the updated setup again.'); return; }
+      const previous = state.panelPreviewUrl;
+      state.panelPreviewUrl = URL.createObjectURL(blob);
+      state.panelPreviewSignature = signature;
+      $('draftPanelPreview').src = state.panelPreviewUrl;
+      if (previous) URL.revokeObjectURL(previous);
+      renderPanelReview();
+    } catch (error) { focusPanelError(error); if (error.status === 401 || error.status === 403) handleFailure(error); else toast(error.message, true); }
+    finally { state.panelPreviewBusy = false; updateAvailability(); }
+  }
+
+  async function applyPanelSetup() {
+    if (!state.draft || !state.connected || state.panelApplyBusy || state.saving) return;
+    if (showInvalidField()) return;
+    const capabilities = state.panelOptions?.capabilities;
+    if (!capabilities?.apply_available || (state.draft.panels.backend === 'hub75' && (!capabilities.native_available || !capabilities.board_supported))) {
+      toast(capabilities?.reason || 'Managed setup apply is not available on this installation.', true); return;
+    }
+    state.panelApplyBusy = true;
+    state.panelApplyPhase = 'validating';
+    state.panelApplyError = '';
+    state.panelApplyExpectedJob = null;
+    state.panelApplyPreviousJob = state.panelState?.apply?.job_id || null;
+    clearTimeout(state.panelValidationTimer);
+    updateAvailability();
+    renderPanelReview();
+    try {
+      const validated = await validatePanels();
+      if (validated.confirmation_required) {
+        state.panelApplyBusy = false;
+        state.panelApplyPhase = '';
+        updateAvailability();
+        toast('Confirm the panel, adapter and scan settings before applying hardware output.', true);
+        $('hardwareConfirmed').focus();
+        return;
+      }
+      state.draft = clone(validated.config);
+      state.panelAttemptedConfig = clone(state.draft);
+      populateDraftFields();
+      setDirty();
+      if (state.dirty) {
+        state.panelApplyPhase = 'saving';
+        state.saving = true;
+        updateAvailability();
+        renderPanelReview();
+        const saved = await request('/api/config', { method: 'PUT', body: JSON.stringify({ config: state.draft, revision: state.revision }) });
+        populateForm(saved);
+        state.saving = false;
+      }
+      state.panelApplyRevision = state.revision;
+      state.panelApplyStarted = Date.now();
+      state.panelApplyPhase = 'requesting';
+      renderPanelReview();
+      const job = await request('/api/panels/apply', { method: 'POST', body: JSON.stringify({ revision: state.revision }) });
+      state.panelApplyExpectedJob = job.job_id || null;
+      state.panelApplyRevision = job.revision || state.revision;
+      state.panelApplyPhase = 'waiting';
+      state.panelState = { ...(state.panelState || {}), apply: job };
+      clearTimeout(state.panelStateTimer);
+      state.panelStateTimer = setTimeout(pollPanelState, 250);
+    } catch (error) {
+      if (!error.status && state.panelApplyPhase === 'requesting') {
+        // A restart can interrupt the acknowledgement. Observe its result;
+        // never submit the privileged apply request again automatically.
+        state.panelApplyPhase = 'waiting';
+        setConnection(false, 'The display is restarting. This page will reconnect automatically.');
+        clearTimeout(state.panelStateTimer);
+        state.panelStateTimer = setTimeout(pollPanelState, 1000);
+      } else {
+        state.panelApplyBusy = false;
+        state.panelApplyPhase = '';
+        state.panelApplyError = error.message;
+        if (isRevisionConflict(error)) state.conflict = true;
+        updateAvailability();
+        focusPanelError(error);
+        if (error.status === 401 || error.status === 403) handleFailure(error);
+        else toast(isRevisionConflict(error) ? 'Settings changed in another session. Your edits are kept here; reload the latest settings before applying.' : error.message, true);
+        if (error.status === 409) await refreshPanelState();
+      }
+    } finally { state.saving = false; renderPanelReview(); updateAvailability(); }
+  }
   function fieldValue(field) {
     if (field.type === 'checkbox') return field.checked;
     if (field.type === 'number' || field.type === 'range' || field.dataset.number) return field.value === '' ? null : Number(field.value);
@@ -354,31 +820,53 @@
 
   function setDirty() {
     state.dirty = Boolean(state.draft && JSON.stringify(state.draft) !== JSON.stringify(state.saved));
+    state.panelValidationError = '';
     updateDraftSummary();
     updateAvailability();
+    queuePanelValidation();
   }
 
   function updateAvailability() {
     const ready = Boolean(state.draft);
-    $('configFields').disabled = !ready || state.saving || state.loading;
-    $('saveButton').disabled = !ready || !state.connected || !state.dirty || state.saving || state.loading || state.conflict;
-    $('reloadButton').disabled = !ready || !state.connected || state.saving || state.loading;
+    const applying = state.panelApplyBusy || ['queued', 'applying'].includes(state.panelState?.apply?.state);
+    const editingBlocked = state.saving || state.loading || applying;
+    $('configFields').disabled = !ready || editingBlocked;
+    $('saveButton').disabled = !ready || !state.connected || !state.dirty || editingBlocked || state.conflict;
+    $('reloadButton').disabled = !ready || !state.connected || editingBlocked;
     $('exportButton').disabled = !ready || state.saving;
-    $('importButton').disabled = !ready || state.saving || state.loading;
-    $('addSceneButton').disabled = !ready || state.saving || state.loading || state.draft.scenes.length >= 32;
+    $('importButton').disabled = !ready || !state.connected || editingBlocked;
+    $('addSceneButton').disabled = !ready || editingBlocked || state.draft.scenes.length >= 32;
     $('addSceneButton').title = ready && state.draft.scenes.length >= 32 ? 'A playlist can contain up to 32 scenes' : 'Add a scene to the playlist';
     $('refreshNetworkButton').disabled = !state.connected || state.networkLoading;
     setText('refreshNetworkLabel', state.networkLoading ? 'Checking…' : 'Refresh');
     $('diagnosticsButton').disabled = !state.connected || state.diagnosticsBusy;
     setText('diagnosticsLabel', state.diagnosticsBusy ? 'Preparing diagnostics…' : 'Download diagnostics');
-    for (const id of ['pauseButton', 'nextButton', 'testButton', 'stopTestButton']) {
-      $(id).disabled = !ready || !state.connected || state.controlBusy || state.saving;
+    for (const id of ['pauseButton', 'nextButton', 'testButton', 'stopTestButton', 'testAppliedPanelsButton']) {
+      $(id).disabled = !ready || !state.connected || state.controlBusy || editingBlocked;
     }
+    $('testAppliedPanelsButton').disabled ||= !state.status?.power;
+    $('testAppliedPanelsButton').title = !state.status?.power ? 'Turn output on and save before running a test' : 'Show chain and panel orientation on the active output for 10 seconds';
+    $('retryPanelOptionsButton').disabled = !state.connected || state.panelOptionsLoading || applying;
+    $('previewPanelsButton').disabled = !ready || !state.connected || editingBlocked || state.panelPreviewBusy;
+    setText('previewPanelsButton', state.panelPreviewBusy ? 'Rendering preview…' : 'Preview setup');
+    const capabilities = state.panelOptions?.capabilities;
+    const nativeMissing = ready && state.draft.panels.backend === 'hub75' && (!capabilities?.native_available || !capabilities?.board_supported);
+    const needsConfirmation = ready && state.draft.panels.backend === 'hub75' && !state.draft.panels.confirmed;
+    $('applyPanelsButton').disabled = !ready || !state.connected || editingBlocked || state.conflict || !capabilities?.apply_available || nativeMissing || needsConfirmation;
+    setText('applyPanelsLabel', applying ? 'Applying…' : state.dirty ? 'Save & apply' : 'Apply saved setup');
+    $('useActivePanelsButton').disabled = !ready || !state.connected || editingBlocked || !state.panelState?.active?.panels;
+    $('reviewAttemptButton').disabled = editingBlocked;
+    for (const id of ['mapperChoice', 'mapperStage', 'addMapperButton']) $(id).disabled = !state.panelOptions || editingBlocked;
+    $('buildRemapButton').disabled = !ready || editingBlocked;
+    $('lockButton').disabled = applying;
     $('saveButton').firstChild.textContent = state.saving ? 'Saving…' : 'Save changes';
     $('saveBar').classList.toggle('dirty', state.dirty || state.conflict);
     if (state.conflict) {
       $('saveTitle').textContent = 'Saved settings changed elsewhere';
       $('saveDescription').textContent = 'Export your edits if needed, then reload the latest settings.';
+    } else if (applying) {
+      $('saveTitle').textContent = 'Applying panel setup';
+      $('saveDescription').textContent = 'This page will verify the result after the display reconnects.';
     } else if (state.saving) {
       $('saveTitle').textContent = 'Saving to the Pi';
       $('saveDescription').textContent = 'Please wait for confirmation.';
@@ -387,7 +875,7 @@
       $('saveDescription').textContent = 'Reading the device configuration.';
     } else if (state.dirty) {
       $('saveTitle').textContent = 'Unsaved changes';
-      $('saveDescription').textContent = 'Output and playlist changes apply after saving.';
+      $('saveDescription').textContent = 'Save scene and display edits here. Panel changes also need Apply in Panel setup.';
     } else if (ready) {
       $('saveTitle').textContent = 'All changes saved';
       $('saveDescription').textContent = 'Playback controls take effect immediately.';
@@ -398,62 +886,42 @@
       const saved = state.saved?.scenes.find((item) => item.id === id);
       const show = card.querySelector('.scene-show');
       const unsaved = JSON.stringify(scene) !== JSON.stringify(saved);
-      show.disabled = !state.connected || state.controlBusy || !scene?.enabled || !saved?.enabled || unsaved;
+      show.disabled = !state.connected || state.controlBusy || editingBlocked || !scene?.enabled || !saved?.enabled || unsaved;
       show.title = unsaved ? 'Save this scene before showing it' : !scene?.enabled ? 'Enable and save this scene first' : 'Show this scene now';
       const duplicate = card.querySelector('.scene-duplicate');
-      duplicate.disabled = !ready || state.saving || state.loading || state.draft.scenes.length >= 32;
+      duplicate.disabled = !ready || editingBlocked || state.draft.scenes.length >= 32;
       duplicate.title = ready && state.draft.scenes.length >= 32 ? 'A playlist can contain up to 32 scenes' : 'Create a separate copy of this scene';
     });
   }
 
   function updateDraftSummary() {
     if (!state.draft) return;
-    const { panels, sensor, display, scenes } = state.draft;
+    const { sensor, display, scenes } = state.draft;
     $('brightnessOutput').value = `${display.brightness ?? '—'}%`;
     $('powerLabel').textContent = display.power ? 'Output on' : 'Output off';
     $('nightSummary').textContent = display.night.enabled ? `${display.night.brightness}% cap` : 'Off';
     const activeScenes = scenes.filter((scene) => scene.enabled);
     const seconds = activeScenes.reduce((total, scene) => total + (Number(scene.duration) || 0), 0);
     $('playlistSummary').textContent = `${activeScenes.length} active · ${seconds}s loop`;
-    const mapped = panels.pixel_mapper === 'U-mapper';
-    const columns = mapped ? panels.chain_length / 2 : panels.chain_length;
-    const rows = mapped ? panels.parallel * 2 : panels.parallel;
-    $('panelSetupSummary').textContent = `${panels.backend === 'hub75' ? 'HUB75' : 'Simulator'} · ${columns} × ${rows} panels · ${panels.cols} × ${panels.rows} px each`;
     $('sensorSetupSummary').textContent = sensorNames[sensor.backend] || 'Unknown source';
     $('sensorStale').min = String(Math.max(3, (Number(sensor.poll_seconds) || 1) * 2));
     $('transitionMs').disabled = display.transition === 'none';
     $('revisionLabel').textContent = `Revision ${String(state.revision ?? '—').slice(0, 12)}`;
+    updatePanelBasics();
+    renderPanelReview();
     updateRestartNotice();
   }
 
   function updateRestartNotice() {
-    const active = state.status?.mode;
-    const saved = state.saved?.panels.backend;
-    const draft = state.draft?.panels.backend;
-    const unsavedSwitch = Boolean(draft && saved && draft !== saved);
-    const savedSwitch = Boolean(active && saved && saved !== active);
-    const visible = unsavedSwitch || savedSwitch || state.restartRequired;
+    const unsavedPanels = state.draft && state.saved && JSON.stringify(state.draft.panels) !== JSON.stringify(state.saved.panels);
+    const visible = state.restartRequired || Boolean(unsavedPanels);
     $('restartNotice').hidden = !visible;
     if (!visible) return;
-    let title, detail, tag;
-    if (unsavedSwitch && draft === active) {
-      title = 'Save to keep the current output driver';
-      detail = 'Your edited driver selection matches the running output. Save changes to cancel the saved driver switch. Other saved panel or sensor connection changes may still require a service restart.';
-      tag = 'SAVE TO KEEP';
-    } else if (unsavedSwitch || savedSwitch) {
-      const target = unsavedSwitch ? draft : saved;
-      const flag = target === 'hub75' ? '--hub75' : '--simulate';
-      title = unsavedSwitch ? 'Output driver change needs installation setup' : 'Saved output driver change needs installation setup';
-      detail = `${unsavedSwitch ? 'Save the new settings first. Then, on' : 'On'} the Pi, run sudo bash install.sh ${flag} from the repository’s lumigrid-pi-display folder. The installer changes the service startup permissions; restarting alone does not switch modes. The preview still uses the running driver.`;
-      tag = unsavedSwitch ? 'SAVE + SETUP' : 'INSTALLER NEEDED';
-    } else {
-      title = 'Saved connection settings need a service restart';
-      detail = 'The preview and output still use the active hardware settings. On the Pi, run sudo systemctl restart lumigrid-matrix to load saved panel and sensor connection changes. If the output driver was changed in another session, use the matching installer mode instead.';
-      tag = 'RESTART NEEDED';
-    }
-    for (const [id, value] of [['restartTitle', title], ['restartDetail', detail], ['restartTag', tag]]) {
-      if ($(id).textContent !== value) $(id).textContent = value;
-    }
+    const applying = state.panelApplyBusy || ['queued', 'applying'].includes(state.panelState?.apply?.state);
+    const capabilities = state.panelOptions?.capabilities;
+    setText('restartTitle', applying ? 'Panel setup is being applied' : unsavedPanels ? 'Panel setup has unsaved changes' : 'Saved setup is waiting to be applied');
+    setText('restartDetail', applying ? 'The display is loading its new settings. This page will reconnect and verify the result.' : capabilities && !capabilities.apply_available ? capabilities.reason || 'This installation can save and preview settings; managed setup apply needs the one-time Pi installation.' : 'The live preview still uses the active hardware settings. Open Panel setup to review the draft and use Save & apply when ready.');
+    setText('restartTag', applying ? 'APPLYING' : unsavedPanels ? 'REVIEW SETUP' : 'APPLY NEEDED');
   }
 
   function sceneDescription(scene) {
@@ -498,15 +966,12 @@
     state.restartRequired = Boolean(data.restart_required);
     state.conflict = false;
     state.dirty = false;
-    document.querySelectorAll('[data-path]').forEach((field) => {
-      const value = pathValue(state.draft, field.dataset.path);
-      if (field.type === 'checkbox') field.checked = Boolean(value);
-      else field.value = value ?? '';
-    });
+    populateDraftFields();
     renderScenes();
     updateDraftSummary();
     updateAvailability();
     updateRestartNotice();
+    queuePanelValidation(0);
   }
 
   async function loadConfiguration() {
@@ -532,6 +997,32 @@
     node.append(suffix);
   }
 
+  function renderActivePanelGrid(layout) {
+    const key = JSON.stringify(layout || null);
+    if (state.gridKey === key) return;
+    state.gridKey = key;
+    const grid = $('panelGrid');
+    grid.replaceChildren();
+    setText('panelGridLabel', layout?.approximate ? 'Panel bounds · approximate' : 'Panel boundaries');
+    if (!layout || !(layout.width > 0 && layout.height > 0)) {
+      setText('panelCount', 'Panel layout unavailable');
+      return;
+    }
+    const discarded = (layout.panels || []).filter((panel) => panel.discarded).length;
+    setText('panelCount', `${layout.physical_panel_count} physical panels${discarded ? ` · ${discarded} omitted` : ''}${layout.approximate ? ' · approximate bounds' : ''}`);
+    for (const panel of layout.panels || []) {
+      if (panel.discarded || ![panel.x, panel.y, panel.width, panel.height].every(Number.isFinite) || panel.width <= 0 || panel.height <= 0) continue;
+      const cell = document.createElement('span');
+      cell.className = `physical-panel-cell${panel.approximate ? ' approximate' : ''}`;
+      cell.style.left = `${panel.x / layout.width * 100}%`;
+      cell.style.top = `${panel.y / layout.height * 100}%`;
+      cell.style.width = `${panel.width / layout.width * 100}%`;
+      cell.style.height = `${panel.height / layout.height * 100}%`;
+      cell.title = `Chain ${panel.chain + 1}, panel ${panel.index + 1}${panel.rotation != null ? ` · ${panel.rotation}°` : ''}${panel.mirrored ? ' · mirrored' : ''}`;
+      grid.append(cell);
+    }
+  }
+
   function renderStatus(status) {
     const previousTest = state.status?.test_pattern;
     state.status = status;
@@ -550,20 +1041,12 @@
     }
     const width = Number(status.width);
     const height = Number(status.height);
-    const columns = Math.max(1, Math.min(64, Number(status.panel_columns) || 1));
-    const rows = Math.max(1, Math.min(6, Number(status.panel_rows_count) || 1));
     if (width > 0 && height > 0) {
       $('resolution').textContent = `${width} × ${height} px`;
       $('displayStage').style.aspectRatio = `${width} / ${height}`;
+      $('displayStage').style.setProperty('--frame-aspect', String(width / height));
     }
-    $('panelCount').textContent = `${columns} × ${rows} · ${columns * rows} panels`;
-    const gridKey = `${columns}x${rows}`;
-    if (state.gridKey !== gridKey) {
-      state.gridKey = gridKey;
-      $('panelGrid').style.gridTemplateColumns = `repeat(${columns}, 1fr)`;
-      $('panelGrid').style.gridTemplateRows = `repeat(${rows}, 1fr)`;
-      $('panelGrid').replaceChildren(...Array.from({ length: columns * rows }, () => document.createElement('span')));
-    }
+    renderActivePanelGrid(status.panel_layout);
     const testName = status.test_pattern ? `${status.test_pattern.charAt(0).toUpperCase()}${status.test_pattern.slice(1)} panel test` : null;
     $('currentScene').textContent = !status.power ? 'Output off' : testName || status.scene_label || names[status.scene_kind] || 'Waiting for scene';
     const elapsed = Number(status.elapsed_seconds) || 0;
@@ -608,6 +1091,7 @@
     const uptime = Math.max(0, Number(status.uptime_seconds) || 0);
     $('uptime').textContent = `Uptime ${Math.floor(uptime / 3600)}h ${Math.floor(uptime / 60) % 60}m`;
     renderPreviewHealth();
+    renderPanelReview();
     markCurrentScene();
     updateAvailability();
   }
@@ -670,7 +1154,7 @@
   }
 
   async function control(body) {
-    if (!state.connected || state.controlBusy) return;
+    if (!state.connected || state.controlBusy || state.panelApplyBusy || ['queued', 'applying'].includes(state.panelState?.apply?.state)) return;
     state.controlBusy = true;
     updateAvailability();
     try {
@@ -694,7 +1178,7 @@
 
   async function saveConfiguration(event) {
     event.preventDefault();
-    if (!state.draft || state.saving || !state.connected || !state.dirty) return;
+    if (!state.draft || state.saving || state.panelApplyBusy || !state.connected || !state.dirty) return;
     if (showInvalidField()) return;
     if (!state.draft.scenes.some((scene) => scene.enabled)) { toast('Enable at least one scene before saving.', true); return; }
     state.saving = true;
@@ -702,11 +1186,11 @@
     try {
       const data = await request('/api/config', { method: 'PUT', body: JSON.stringify({ config: state.draft, revision: state.revision }) });
       populateForm(data);
-      const driverSwitch = state.status?.mode && data.config.panels.backend !== state.status.mode;
-      toast(driverSwitch ? 'Settings saved. Run the matching installer mode on the Pi to activate the driver change.' : data.restart_required ? 'Settings saved. Panel or sensor connection changes need a service restart on the Pi.' : 'Settings saved to your Pi.');
+      toast(data.restart_required ? 'Settings saved. Review Panel setup and apply the saved hardware or sensor connection changes.' : 'Settings saved to your Pi.');
     } catch (error) {
-      if (error.status === 409) { state.conflict = true; toast('Settings changed in another session. Your edits are kept here. Export them if needed, then reload saved settings.', true); }
-      else handleFailure(error, true);
+      if (isRevisionConflict(error)) { state.conflict = true; toast('Settings changed in another session. Your edits are kept here. Export them if needed, then reload saved settings.', true); }
+      else { state.saving = false; updateAvailability(); focusPanelError(error); handleFailure(error, true); }
+      if (error.status === 409) await refreshPanelState();
     } finally { state.saving = false; updateAvailability(); }
   }
 
@@ -742,11 +1226,112 @@
     card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
+  function editPanelDraft(change) {
+    if (!state.draft || state.saving || state.loading || state.panelApplyBusy) return;
+    change(state.draft.panels);
+    state.panelApplyError = '';
+    populateDraftFields();
+    setDirty();
+  }
+
+  document.querySelectorAll('[data-panel-preset]').forEach((button) => {
+    button.addEventListener('click', () => {
+      if (!state.draft) return;
+      const preset = button.dataset.panelPreset;
+      if (preset === 'custom') {
+        $('panelAdvanced').open = true;
+        $('chainLength').focus();
+        toast('Edit the chain counts and mapper pipeline to describe your custom arrangement.');
+        return;
+      }
+      editPanelDraft((panels) => {
+        const maxParallel = state.panelOptions?.choices?.mapping?.find((item) => item.value === panels.mapping)?.max_parallel || 1;
+        const values = {
+          single: [1, 1, ''],
+          two_horizontal: [2, 1, ''],
+          two_vertical: [2, 1, 'V-mapper'],
+          wall: maxParallel >= 2 ? [7, 2, ''] : [14, 1, 'U-mapper'],
+        }[preset];
+        [panels.chain_length, panels.parallel, panels.pixel_mapper] = values;
+      });
+    });
+  });
+  $('panelResolutionPreset').addEventListener('change', () => {
+    const value = $('panelResolutionPreset').value;
+    if (value === 'custom') { $('panelCols').focus(); return; }
+    const [cols, rows] = value.split('x').map(Number);
+    editPanelDraft((panels) => { panels.cols = cols; panels.rows = rows; });
+  });
+  $('panelWiring').addEventListener('change', () => {
+    const value = $('panelWiring').value;
+    if (value === 'advanced') { $('panelAdvanced').open = true; $('pixelMapper').focus(); return; }
+    editPanelDraft((panels) => {
+      const preset = panelPreset(panels);
+      if (preset === 'two_vertical') {
+        if (value === 'direct') { panels.chain_length = 1; panels.parallel = 2; }
+        else if (value === 'vertical') { panels.chain_length = 2; panels.parallel = 1; }
+      } else if (preset === 'wall') {
+        if (value === 'direct') { panels.chain_length = 7; panels.parallel = 2; }
+        else if (value === 'u') { panels.chain_length = 14; panels.parallel = 1; }
+      }
+      panels.pixel_mapper = { direct: '', vertical: 'V-mapper', u: 'U-mapper' }[value];
+    });
+  });
+  $('mapperChoice').addEventListener('change', () => updateMapperHelp(true));
+  $('addMapperButton').addEventListener('click', () => {
+    const stage = $('mapperStage').value.trim();
+    if (!stage) { $('mapperStage').focus(); toast('Enter a mapper stage and its parameters.', true); return; }
+    editPanelDraft((panels) => { panels.pixel_mapper = [panels.pixel_mapper.trim(), stage].filter(Boolean).join(';'); });
+  });
+  $('buildRemapButton').addEventListener('click', () => {
+    const width = Number($('remapWidth').value), height = Number($('remapHeight').value);
+    if (![width, height].every((value) => Number.isInteger(value) && value >= 1 && value <= 4096)) {
+      toast('Enter a canvas width and height between 1 and 4096 pixels.', true); $('remapWidth').focus(); return;
+    }
+    const placements = $('remapPlacements').value.split(/[\n|]/).map((value) => value.trim()).filter(Boolean);
+    const count = state.draft.panels.chain_length * state.draft.panels.parallel;
+    if (placements.length !== count || placements.some((value) => !/^\d+,\d+[neswx]$/i.test(value))) {
+      toast(`Enter ${count} placements, one per physical panel, using X,Y followed by n, e, s, w or x.`, true); $('remapPlacements').focus(); return;
+    }
+    editPanelDraft((panels) => {
+      const stages = panels.pixel_mapper.split(';').map((stage) => stage.trim()).filter(Boolean);
+      const index = stages.findIndex((stage) => /^Remap\s*:/i.test(stage));
+      const remap = `Remap:${width},${height}|${placements.map((value) => value.toLowerCase()).join('|')}`;
+      if (index < 0) stages.push(remap); else stages[index] = remap;
+      panels.pixel_mapper = stages.join(';');
+    });
+    $('pixelMapper').focus();
+  });
+  $('previewPanelsButton').addEventListener('click', previewPanelSetup);
+  $('applyPanelsButton').addEventListener('click', applyPanelSetup);
+  $('retryPanelOptionsButton').addEventListener('click', loadPanelOptions);
+  $('useActivePanelsButton').addEventListener('click', () => {
+    const panels = state.panelState?.active?.panels;
+    if (!panels) return;
+    editPanelDraft((draft) => { Object.keys(draft).forEach((key) => delete draft[key]); Object.assign(draft, clone(panels)); });
+    toast('Active panel settings copied into your draft. Other edited settings are kept.');
+  });
+  $('testAppliedPanelsButton').addEventListener('click', () => {
+    control({ action: 'test', pattern: 'grid', seconds: 10 });
+    $('testHeading').scrollIntoView({ block: 'center', behavior: 'smooth' });
+  });
+  $('reviewAttemptButton').addEventListener('click', async () => {
+    if (!state.panelAttemptedConfig || state.panelApplyBusy) return;
+    if (state.dirty && !await confirmReplace('Review the attempted setup?', 'This replaces the current draft with the settings from the last apply attempt. The running display is unchanged.', 'Review attempt')) return;
+    state.draft = clone(state.panelAttemptedConfig);
+    state.panelApplyError = '';
+    populateDraftFields();
+    renderScenes();
+    setDirty();
+    $('panelCols').focus();
+  });
+
   $('configForm').addEventListener('submit', saveConfiguration);
   $('configForm').addEventListener('input', (event) => {
     const field = event.target;
     if (!state.draft) return;
     if (field.dataset.path) {
+      field.removeAttribute('aria-invalid');
       setPath(state.draft, field.dataset.path, fieldValue(field));
       setDirty();
     }
@@ -881,7 +1466,7 @@
   $('importFile').addEventListener('change', async () => {
     const file = $('importFile').files[0];
     $('importFile').value = '';
-    if (!file) return;
+    if (!file || !state.connected || state.panelApplyBusy) return;
     try {
       if (file.size > 65536) throw new Error('Settings file is too large (maximum 64 KB).');
       const parsed = JSON.parse(await file.text());
@@ -889,19 +1474,23 @@
       if (candidate.schema_version !== 1 || !candidate.panels || !candidate.sensor || !candidate.display?.night || !Array.isArray(candidate.scenes) || candidate.scenes.length < 1 || candidate.scenes.length > 32) throw new Error('This is not a supported LumiGrid Matrix settings file.');
       if (candidate.scenes.some((scene) => !scene || typeof scene.id !== 'string' || !names[scene.kind])) throw new Error('The file contains an invalid scene.');
       if (new Set(candidate.scenes.map((scene) => scene.id)).size !== candidate.scenes.length) throw new Error('Each scene in the settings file must have a unique ID.');
-      const requiredPaths = [...document.querySelectorAll('[data-path]')].map((field) => field.dataset.path);
-      if (requiredPaths.some((path) => pathValue(candidate, path) === undefined || pathValue(candidate, path) === null)) throw new Error('The settings file is incomplete. Export a full configuration from LumiGrid Matrix.');
       if (state.dirty && !await confirmReplace('Replace your current edits?', 'The imported file replaces the unsaved settings in this tab. It will not apply to the Pi until you save.', 'Import settings')) return;
-      state.draft = clone(candidate);
-      document.querySelectorAll('[data-path]').forEach((field) => {
-        const value = pathValue(state.draft, field.dataset.path);
-        if (field.type === 'checkbox') field.checked = Boolean(value);
-        else field.value = value ?? '';
-      });
+      state.loading = true;
+      updateAvailability();
+      const validated = await request('/api/panels/validate', { method: 'POST', body: JSON.stringify({ config: candidate }) });
+      state.draft = clone(validated.config);
+      state.panelValidation = validated;
+      state.panelValidationSignature = JSON.stringify(state.draft);
+      state.panelLayoutSignature = JSON.stringify(state.draft.panels);
+      state.panelValidationError = '';
+      populateDraftFields();
       renderScenes();
       setDirty();
-      toast('Settings imported for review. Save changes to apply them to the Pi.');
-    } catch (error) { toast(error instanceof SyntaxError ? 'The file is not valid JSON.' : error.message, true); }
+      toast('Settings imported and validated for review. Save them, or use Save & apply for a panel change.');
+    } catch (error) {
+      if (error.status === 401 || error.status === 403) handleFailure(error);
+      else toast(error instanceof SyntaxError ? 'The file is not valid JSON.' : error.message, true);
+    } finally { state.loading = false; updateAvailability(); }
   });
 
   window.addEventListener('beforeunload', (event) => {
@@ -911,10 +1500,15 @@
     clearTimeout(state.statusTimer);
     clearTimeout(state.frameTimer);
     clearTimeout(state.networkTimer);
+    clearTimeout(state.panelStateTimer);
+    clearTimeout(state.panelValidationTimer);
     if (state.frameUrl) URL.revokeObjectURL(state.frameUrl);
+    if (state.panelPreviewUrl) URL.revokeObjectURL(state.panelPreviewUrl);
+    state.panelPreviewUrl = null;
+    state.panelPreviewSignature = '';
   });
   window.addEventListener('pageshow', (event) => {
-    if (event.persisted) { state.networkStale = true; pollStatus(); pollFrame(); pollNetwork(); }
+    if (event.persisted) { state.networkStale = true; renderPanelReview(); pollStatus(); pollFrame(); pollNetwork(); pollPanelState(); queuePanelValidation(); }
   });
   $('frame').addEventListener('error', () => {
     state.previewProblem = 'Preview could not be decoded · retrying';

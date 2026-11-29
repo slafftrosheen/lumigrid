@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import io
 import logging
 import math
@@ -14,6 +15,7 @@ from zoneinfo import ZoneInfo
 from PIL import Image, ImageEnhance
 
 from .config import AppConfig
+from .geometry import panel_layout
 from .render import LABELS, render_scene, render_test, transition_frame
 
 LOG = logging.getLogger(__name__)
@@ -43,6 +45,9 @@ class MatrixRuntime:
         self._config = config.model_copy(deep=True)
         self._active_panels = config.panels.model_copy(deep=True)
         self._active_sensor = config.sensor.model_copy(deep=True)
+        # Layout mapping can be expensive for unusual pipelines. It is fixed
+        # for this output's lifetime, so compute it once rather than per frame.
+        self._active_layout = panel_layout(self._active_panels)
         self._output = output
         self._sensor_factory = sensor_factory
         self._monotonic, self._wall_clock = monotonic, wall_clock
@@ -87,6 +92,16 @@ class MatrixRuntime:
             if not any(scene.id == self._scene_id for scene in enabled):
                 self._select(enabled[0].id, self._monotonic())
             self._png_at = -math.inf
+
+    def hardware_state(self) -> dict:
+        with self._lock:
+            return {
+                "active": {
+                    "panels": self._active_panels.model_dump(mode="json"),
+                    "sensor_connection": {field: getattr(self._active_sensor, field) for field in SENSOR_CONNECTION_FIELDS},
+                },
+                "layout": copy.deepcopy(self._active_layout),
+            }
 
     def start(self) -> None:
         if self._render_thread is not None:
@@ -232,7 +247,8 @@ class MatrixRuntime:
         if not config.display.power or brightness == 0:
             frame = Image.new("RGB", size, "black")
         elif pattern:
-            frame = render_test(size, pattern, self._active_panels.cols, self._active_panels.rows)
+            frame = render_test(size, pattern, self._active_panels.cols, self._active_panels.rows,
+                                layout=self._active_layout)
             brightness = min(brightness, 20)
         else:
             frame = render_scene(scene, size, local_time, sensor, elapsed)
@@ -367,6 +383,7 @@ class MatrixRuntime:
                 "panel_rows": self._active_panels.rows,
                 "panel_columns": self._output.width // self._active_panels.cols,
                 "panel_rows_count": self._output.height // self._active_panels.rows,
+                "panel_layout": copy.deepcopy(self._active_layout),
                 "frame_id": self._frame_id, "uptime_seconds": round(max(0, now - self._started), 1),
                 "local_time": self._wall_clock().astimezone(ZoneInfo(self._config.display.timezone)).isoformat(),
                 "sensor": self.sensor_status(now), "restart_required": self.restart_required,

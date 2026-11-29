@@ -13,6 +13,8 @@ from typing import Any, Callable
 
 from PIL import Image
 
+from .config import panel_geometry
+
 
 class HardwareError(RuntimeError):
     """Hardware initialization or output failed."""
@@ -23,17 +25,8 @@ class SensorReadError(RuntimeError):
 
 
 def logical_size(config: Any) -> tuple[int, int]:
-    width = int(config.cols) * int(config.chain_length)
-    height = int(config.rows) * int(config.parallel)
-    if width <= 0 or height <= 0:
-        raise ValueError("Panel dimensions must be positive")
-    if config.pixel_mapper == "U-mapper":
-        if config.parallel != 1 or config.chain_length % 2:
-            raise ValueError("U-mapper requires one even-length chain")
-        return width // 2, height * 2
-    if config.pixel_mapper:
-        raise ValueError("Unsupported pixel mapper")
-    return width, height
+    """Use the same validated geometry as previews and saved configuration."""
+    return panel_geometry(config)
 
 
 def _brightness(value: int) -> int:
@@ -119,6 +112,11 @@ class Hub75Output:
             "row_address_type": config.row_address_type,
             "pwm_bits": config.pwm_bits,
             "pwm_lsb_nanoseconds": config.pwm_lsb_nanoseconds,
+            "pwm_dither_bits": config.pwm_dither_bits,
+            "scan_mode": config.scan_mode,
+            "inverse_colors": config.inverse_colors,
+            "limit_refresh_rate_hz": config.limit_refresh_rate_hz,
+            "disable_busy_waiting": config.disable_busy_waiting,
             "led_rgb_sequence": config.rgb_sequence,
             "panel_type": config.panel_type,
             "disable_hardware_pulsing": config.disable_hardware_pulsing,
@@ -128,10 +126,13 @@ class Hub75Output:
             "drop_privileges": True,
             "drop_priv_user": account.pw_name,
             "drop_priv_group": str(account.pw_gid),
+            # The service owns daemonization and targets the Pi 4 GPIO backend.
+            "daemon": 0,
+            "rp1_pio": 0,
         }
         for name, value in values.items():
             if not hasattr(options, name):
-                raise HardwareError(f"Installed rgbmatrix lacks {name}; install the pinned driver")
+                raise HardwareError(f"Installed rgbmatrix lacks {name}; install LumiGrid's pinned driver build")
             setattr(options, name, value)
 
         # Upstream drops UID/GID but leaves supplementary groups untouched.
@@ -144,6 +145,11 @@ class Hub75Output:
                 raise HardwareError("Native matrix initialization failed to drop process privileges")
             if (self._matrix.width, self._matrix.height) != (self.width, self.height):
                 raise HardwareError("Native panel mapping dimensions differ from the configured display")
+            if not hasattr(self._matrix, "luminanceCorrect"):
+                raise HardwareError("Installed rgbmatrix lacks luminance correction control")
+            # Set the active buffer and the inherited setting for the new
+            # offscreen canvas before creating that canvas (upstream semantics).
+            self._matrix.luminanceCorrect = config.luminance_correction
             self._canvas = self._matrix.CreateFrameCanvas()
             self._matrix.Clear()
         except Exception:

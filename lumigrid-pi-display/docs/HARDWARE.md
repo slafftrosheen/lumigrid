@@ -27,32 +27,47 @@ sensor never falls back to demo data.
 
 ## Layout options
 
-| Physical wiring | `panels.chain_length` | `panels.parallel` | `panels.pixel_mapper` |
-| --- | --- | --- | --- |
-| Two horizontal chains, seven panels per chain | 7 | 2 | `""` |
-| One fourteen-panel chain folded into a U | 14 | 1 | `"U-mapper"` |
+LumiGrid Matrix 0.3 provides these arrangements through **Panel setup**. Choose
+the physical size of one panel, the actual cable arrangement and the adapter
+mapping, then validate the draft before applying it. See [PANELS.md](PANELS.md)
+for the complete UI workflow, custom placements and named driver options.
 
-Both arrangements produce `7 × cols` pixels wide and `2 × rows` pixels high.
-For two chains, each chain connects to its own adapter output and provides one
-row. The adapter must expose both channels. Adafruit HAT/Bonnet mappings support
-only one channel, so those adapters require the single-chain arrangement.
+For the recorded 64 × 64 panels:
+
+| Physical wiring | Panels per chain | Parallel outputs | Mapper | Canvas |
+| --- | ---: | ---: | --- | --- |
+| One panel | 1 | 1 | Empty/direct | 64 × 64 |
+| Two panels beside each other, one chain | 2 | 1 | Empty/direct | 128 × 64 |
+| Two panels stacked, two adapter outputs | 1 | 2 | Empty/direct | 64 × 128 |
+| Two panels stacked, one serial chain | 2 | 1 | `V-mapper` | 64 × 128 |
+| Two horizontal chains, seven panels per chain | 7 | 2 | Empty/direct | 448 × 128 |
+| One fourteen-panel chain folded into a U | 14 | 1 | `U-mapper` | 448 × 128 |
+
+Keep `cols` and `rows` equal to the resolution of **one physical panel**, even
+when building a larger wall. Separate parallel chains connect to separate
+adapter outputs. Adafruit HAT/Bonnet mappings support one channel, so use a
+compatible single-chain layout with those adapters. Two vertical panels on two
+outputs and two vertical panels in one chain need different wiring despite
+having the same logical dimensions.
 
 The U mapper assumes the returning row has the orientation shown in the
-[upstream layout guide](https://github.com/hzeller/rpi-rgb-led-matrix/blob/master/lib/README.md):
+[pinned upstream mapper implementation](https://github.com/hzeller/rpi-rgb-led-matrix/blob/a8dd6854580b7e2b18d0f697cec94415dd8824cd/lib/pixel-mapper.cc):
 the lower row's panels are rotated 180° relative to the upper row. It does not
 mean every possible serpentine cable route has the same mapping. Verify the
-panel-number test before showing content.
+panel-number test before showing content. `V-mapper` stacks the panels in a
+chain; its optional `Z` parameter changes alternating panel orientations and
+must match the physical cable route.
 
 With the `regular` GPIO mapping, two parallel chains leave GPIO2/GPIO3 free for
 I²C bus 1. A third chain uses those pins and conflicts with the SHT2x sensor.
 The application rejects that combination. Verify other connected peripherals
-against the [actual GPIO table](https://github.com/hzeller/rpi-rgb-led-matrix/blob/master/wiring.md);
+against the [pinned GPIO table](https://github.com/hzeller/rpi-rgb-led-matrix/blob/a8dd6854580b7e2b18d0f697cec94415dd8824cd/wiring.md);
 an adapter sold as “HUB75 for Pi” is not enough to identify its pin mapping.
 The recorded Joy-IT RB-MatrixCTRL adapter supports three outputs. Match its
 E/GND jumpers to the panel, following the
 [Joy-IT controller manual](https://joy-it.net/files/files/Produkte/RB-MatrixCtrl/RB-MatrixCtrl_Manual_2021-08-05.pdf).
-The regular mapping uses **GPIO15 for address E** on these 64-row panels, so
-the GPIO serial port must not claim GPIO15.
+The recorded regular/direct-addressing profile uses **GPIO15 for address E**
+on these 64-row panels, so the GPIO serial port must not claim GPIO15.
 
 ## Before activating output
 
@@ -88,7 +103,12 @@ Keep `panels.rows=64` and `panels.cols=64` throughout these stages. Set
 `panels.show_refresh_rate=true` while measuring refresh; the native driver
 reports it to the service journal. Set it back to `false` for normal operation.
 Test patterns expire automatically and are limited to 20% brightness. Check
-panel numbers, upper-left orientation markers, RGB order, scan lines and seams.
+panel numbers, orientation markers, RGB order, scan lines and seams. Labels use
+`chain:panel`, counting each chain outward from its adapter connection. The
+green marker is the source panel's top-left corner **after mapping**; it can
+move to another displayed corner after rotation or reflection. Some composed
+pipelines split a panel into separate regions; the preview labels their
+bounding outlines as approximate.
 
 ## Trixie preparation
 
@@ -110,9 +130,10 @@ If a confirmed I²C SHT2x probe is connected, enable the I²C interface in
 dtparam=i2c_arm=on
 ```
 
-For the regular mapping with 64-row panels, leave both the GPIO serial console
-and serial port disabled in `raspi-config`; GPIO15 is needed for the E address
-line. This requirement is separate from the I²C settings.
+For the recorded regular/direct-addressing profile with 64-row panels, leave
+both the GPIO serial console and serial port disabled in `raspi-config`;
+GPIO15 is needed for the E address line. This requirement is separate from the
+I²C settings.
 
 Reboot after changing boot configuration. Check that `/dev/i2c-1` exists when
 using I²C and that `snd_bcm2835` is not loaded when using hardware pulses.
@@ -124,19 +145,40 @@ clock application without providing an alternative accurate clock source.
 of good production refresh. Avoid GPIO daemons or overlays that claim the same
 pins, including 1-Wire on GPIO4 with the regular mapping.
 
-## Installing and switching to hardware
+## Install or upgrade the managed controller once
 
 If the previous `lumigrid-display-render`/`lumigrid-display-web` services are
 installed, follow [MIGRATION.md](MIGRATION.md) first. The installer refuses an
 active or enabled old service to avoid two renderers claiming GPIO or port 8080.
 
-First run the simulator using the main README instructions. A standard service
-installation is:
+From the repository root, a new supported Pi installation can start in
+simulation:
 
 ```bash
 cd lumigrid-pi-display
 sudo bash install.sh --simulate
 ```
+
+On a **Raspberry Pi 4 Model B running Trixie ARM64**, the installer prepares
+native HUB75 support automatically, including when the selected output is
+simulator. This prepares the controller for a later UI switch without changing
+its active output mode. `--without-hub75` skips the native build, and the UI then
+reports that HUB75 apply is unavailable.
+
+For an existing installation, update the checkout from the repository root and
+perform the one-time managed-service upgrade:
+
+```bash
+git pull --ff-only
+cd lumigrid-pi-display
+sudo bash install.sh --with-hub75
+```
+
+`--with-hub75` builds the pinned native support on the supported Pi target and
+preserves the saved output backend. Subsequent simulator/HUB75 changes and
+panel arrangement changes are available in **Panel setup**. A development host
+can validate and preview configurations; actual Pi hardware and the managed
+service are needed to apply HUB75 output.
 
 Settings remain at `/var/lib/lumigrid-matrix/config.json`, with a private lock
 file beside them. The access token and listener settings are in
@@ -146,18 +188,78 @@ file beside them. The access token and listener settings are in
 sudo cat /etc/lumigrid-matrix/environment
 ```
 
-To switch an installed simulator to real output, stop the service first, edit
-the saved settings to the verified hardware profile, and rerun the installer:
+To have the controller broadcast its own Wi-Fi network, include
+`--hotspot-on-reboot` during installation and follow [NETWORK.md](NETWORK.md).
+The Wi-Fi password and dashboard key are separate credentials.
+
+## Configure and apply panels in the UI
+
+Open the dashboard, sign in, and use **Panel setup**:
+
+1. Choose one panel, two horizontal, two vertical, the 7 × 2 wall, or a custom
+   arrangement. Presets update the draft; they do not confirm physical wiring.
+2. Enter the per-panel resolution and actual adapter/chain settings. Select the
+   named scan mapping, row-address method and panel initialization type that
+   match the hardware.
+3. Use **Preview setup** to check the validated canvas, panel order and
+   orientation. This does not save settings or enable LEDs.
+4. Select **HUB75**, confirm the checked hardware settings, and press
+   **Save & apply**. The page reconnects after the display service restarts.
+5. Run the timed orientation and RGB tests, beginning with one panel at low
+   brightness. Expand to the complete wall once the smaller section is correct.
+
+The apply request is bound to the saved configuration revision. The root helper
+records the active hardware, restarts the fixed display service and checks its
+readiness and active configuration. If the replacement fails to start, the
+helper restores the previous panel settings and sensor backend/bus/address,
+then restarts again. Display preferences, scenes and sensor calibration are
+preserved. Newer manual edits are protected by the revision check and shared
+configuration lock.
+
+The installer seeds a last-good checkpoint from a healthy controller before
+enabling UI apply. An interrupted in-flight apply can be recovered before the
+next service start. The transaction begins when the queue request is accepted:
+a manual reboot after saving but before queue acceptance uses the saved
+configuration without an apply transaction. A healthy process cannot determine
+whether the physical wall has incorrect colours, reversed panels or the wrong
+scan wiring; inspect the test pattern and correct those settings in the UI.
+
+The complete option catalog and custom layout instructions are in
+[PANELS.md](PANELS.md). Its six pixel mappers and multiplex options match the
+[pinned pixel-mapper source](https://github.com/hzeller/rpi-rgb-led-matrix/blob/a8dd6854580b7e2b18d0f697cec94415dd8824cd/lib/pixel-mapper.cc)
+and [multiplex-mapper registration](https://github.com/hzeller/rpi-rgb-led-matrix/blob/a8dd6854580b7e2b18d0f697cec94415dd8824cd/lib/multiplex-mappers.cc).
+Availability of a scan option does not establish compatibility with every panel.
+
+Useful status and log commands:
 
 ```bash
-sudo systemctl stop lumigrid-matrix
-sudoedit /var/lib/lumigrid-matrix/config.json
-sudo bash install.sh --hub75
+sudo systemctl status lumigrid-matrix lumigrid-matrix-apply.path --no-pager
+sudo journalctl -u lumigrid-matrix -u lumigrid-matrix-apply -n 100 --no-pager
 ```
 
-In that JSON, set `panels.backend` to `"hub75"`, set `panels.confirmed` to `true`,
-and enter the verified dimensions, mapping, topology and scan settings. JSON
-numbers for the I²C address use decimal: `64` represents `0x40`.
+### Manual recovery and installation details
+
+If the dashboard is unavailable, a local console or SSH connection can still
+validate and load a checked configuration. Wait for any queued apply to finish
+before stopping its watcher, then:
+
+```bash
+sudo systemctl stop lumigrid-matrix-apply.path
+sudo systemctl stop lumigrid-matrix
+sudoedit /var/lib/lumigrid-matrix/config.json
+sudo -u lumigrid /opt/lumigrid-matrix/venv/bin/lumigrid-matrix \
+  --check-config --config /var/lib/lumigrid-matrix/config.json
+sudo systemctl reset-failed lumigrid-matrix
+sudo systemctl start lumigrid-matrix
+sudo systemctl start lumigrid-matrix-apply.path
+```
+
+Proceed to the start commands only after validation succeeds. For real output,
+the JSON must select `panels.backend="hub75"` with `panels.confirmed=true` and
+the verified settings. To recover a preview-only controller, select
+`panels.backend="simulator"`. JSON numbers for the I²C address use decimal:
+`64` represents `0x40`. This manual restart is outside a managed apply
+transaction.
 
 For a first hardware installation, supply an already checked complete JSON
 configuration with `--hub75 --config /path/to/config.json`. `--config` seeds only
@@ -165,14 +267,12 @@ an absent configuration; updates preserve existing settings and token.
 The installer rejects an output-mode mismatch instead of changing the saved
 backend silently.
 
-`--no-start` performs installation and validation but leaves the service stopped.
-Use it if boot changes still need a reboot before the driver can initialize.
-When ready:
-
-```bash
-sudo systemctl enable --now lumigrid-matrix
-sudo journalctl -u lumigrid-matrix -f
-```
+`--no-start` installs and validates the release while leaving the service
+stopped. It preserves an existing boot-enabled state, so an already-enabled
+service returns on reboot. A new installation is not enabled, and managed UI
+apply remains unavailable. After completing required boot changes, rerun the
+installer without `--no-start` to start the service, check health and enable
+managed apply.
 
 The installer builds a new release and virtual environment under
 `/opt/lumigrid-matrix/releases/`, then switches the stable `app` and `venv`
@@ -181,32 +281,45 @@ release and managed service definition. Old releases remain available for
 recovery; updates do not remove user state. Configuration migrations are not
 performed automatically.
 
-`sudo bash uninstall.sh` stops and removes the managed service. It preserves
-configuration, token, releases and the service account so the installation can
-be recovered.
+`sudo bash uninstall.sh` stops and removes the managed display/apply services.
+It preserves configuration, token, releases and the service account so the
+installation can be recovered.
 
 ## Driver version and privileges
 
 The hardware installer pins the native driver to upstream commit
 [`a8dd6854580b7e2b18d0f697cec94415dd8824cd`](https://github.com/hzeller/rpi-rgb-led-matrix/tree/a8dd6854580b7e2b18d0f697cec94415dd8824cd).
-This revision uses the modern repository-root CMake/Cython Python package,
-requiring Python 3.11 or newer. It has not been built or physically tested on
-the user's Pi as part of the simulator checks.
+This revision uses the repository-root CMake/Cython Python package, requiring
+Python 3.11 or newer. The installer applies a minimal, hash-checked binding
+patch exposing the existing C++ `disable_busy_waiting` field. It adds one
+declaration and one Python property; it does not change a timing algorithm.
+The patch rejects source drift and accepts an exact already-patched tree.
+The user's physical Pi and complete wall have not been bench-tested here.
 
-The normal service runs as `lumigrid`. Hardware installation adds a systemd
-drop-in that starts the process as root solely for native GPIO initialization.
-Before constructing the matrix, the adapter initializes the supplementary
-groups of the `lumigrid` account. It asks the native library to drop UID/GID to
-that account and verifies the result before the HTTP listener starts. The
-`LUMIGRID_REQUIRE_HUB75=1` guard prevents the hardware unit from accidentally
-starting a root simulator/web process after a configuration change.
+The managed service starts as root for **both** output backends, then verifies
+that it has dropped to the non-root `lumigrid` account before opening HTTP.
+For the simulator, the CLI sets the account's supplementary groups, GID and
+UID before creating the runtime. For HUB75, it initializes the supplementary
+groups before native GPIO setup, asks the native library to drop UID/GID and
+verifies the result. This fixed service definition permits a UI backend change
+without rewriting the process's privilege policy.
+
+The separate root apply helper can restart only `lumigrid-matrix.service` and
+write its fixed managed state files. Queue data cannot select a command, service,
+path or URL. Root-owned state under `/var/lib/lumigrid-matrix-control` contains
+the last-good panel configuration, sensor connection fields and apply status;
+the checkpoint contains no dashboard key, Wi-Fi password, playlist or sensor
+readings. The web process has no broad sudo or NetworkManager grant and cannot
+write this checkpoint. On startup, the fixed recovery command checks for an
+interrupted apply before the main process opens hardware or HTTP.
 
 Upstream itself does not clear supplementary groups and ignores the return
 value of its privilege-dropping helper; the application therefore checks the
 result explicitly. Do not remove that check or set `drop_privileges=False`.
-Do not add `PrivateDevices=true` to the hardware service because GPIO setup
-needs `/dev/mem`. The service deliberately does not use `StateDirectory`, which
-could change configuration ownership when switching the service's start user.
+Do not add `PrivateDevices=true` to the display service because GPIO setup
+needs `/dev/mem`. The service deliberately does not use `StateDirectory`:
+persisted configuration must remain owned by `lumigrid` despite the service's
+initial root identity.
 
 Frames use double buffering and `SwapOnVSync`. Unchanged RGB content at unchanged
 brightness skips the pixel transfer while the native refresh thread continues.

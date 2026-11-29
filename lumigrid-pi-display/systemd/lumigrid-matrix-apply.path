@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch for a validated LumiGrid panel apply request
+
+[Path]
+PathExists=/var/lib/lumigrid-matrix/panel-apply-request.json
+Unit=lumigrid-matrix-apply.service
+
+[Install]
+WantedBy=multi-user.target
