@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Display · LumiGrid</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wordmark"><span class="mark" aria-hidden="true"></span>LumiGrid <span class="divider"></span><span>Display</span></div>
+    <span class="badge" id="connection" data-state="offline">Connecting</span>
+  </header>
+  <main>
+    <h1>Matrix display</h1>
+    <section class="card preview" aria-labelledby="preview-title">
+      <div class="preview-head">
+        <h2 id="preview-title">Live output</h2>
+        <span id="geometry">—</span>
+      </div>
+      <div class="screen">
+        <img id="frame" alt="" hidden>
+        <span id="standby">Waiting for display</span>
+      </div>
+      <dl class="metrics">
+        <div><dt>On screen</dt><dd id="scene">—</dd></div>
+        <div><dt>Temperature</dt><dd id="reading">—</dd></div>
+        <div><dt>Brightness</dt><dd id="output-brightness">—</dd></div>
+      </dl>
+      <div class="test-line">
+        <p id="diagnostics" role="status"></p>
+        <button id="test" type="button" disabled>Run panel test</button>
+      </div>
+    </section>
+    <form id="settings">
+      <div class="settings-grid">
+        <fieldset class="card" id="rotation" disabled>
+          <legend>Clock and temperature</legend>
+          <label>Time zone<input name="timezone" required maxlength="64" placeholder="Europe/Riga" spellcheck="false"></label>
+          <div class="fields">
+            <label>Clock duration (s)<input type="number" name="clock_seconds" min="1" max="120" required></label>
+            <label>Clock color<input type="color" name="clock_color"></label>
+            <label>Temperature duration (s)<input type="number" name="temperature_seconds" min="1" max="120" required></label>
+            <label>Temperature color<input type="color" name="temperature_color"></label>
+          </div>
+        </fieldset>
+        <fieldset class="card" id="light" disabled>
+          <legend>Brightness</legend>
+          <label>Day brightness (%)<input type="number" name="brightness" min="1" max="100" required></label>
+          <label class="check"><input type="checkbox" name="night_enabled"> Enable night schedule</label>
+          <div class="fields">
+            <label>Night starts<input type="time" name="night_start" required></label>
+            <label>Night ends<input type="time" name="night_end" required></label>
+          </div>
+          <label>Night brightness cap (%)<input type="number" name="night_brightness" min="1" max="100" required></label>
+        </fieldset>
+      </div>
+      <div class="footer">
+        <p id="feedback" role="status"></p>
+        <button type="submit" class="save" id="save" disabled>Save settings</button>
+      </div>
+    </form>
+  </main>
+</body>
+</html>

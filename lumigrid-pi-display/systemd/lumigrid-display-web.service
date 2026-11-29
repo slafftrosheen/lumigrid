@@ -1,0 +1,27 @@
+[Unit]
+Description=LumiGrid display web controls
+After=systemd-tmpfiles-setup.service
+
+[Service]
+User=lumigrid-web
+Group=lumigrid-display
+WorkingDirectory=/opt/lumigrid-display
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=LUMIGRID_STATE_DIR=/var/lib/lumigrid-display
+Environment=LUMIGRID_RENDER_DIR=/run/lumigrid-display
+Environment=LUMIGRID_CONTROL_DIR=/run/lumigrid-display-control
+EnvironmentFile=/etc/lumigrid-display/web.env
+StateDirectory=lumigrid-display
+StateDirectoryMode=0750
+RuntimeDirectory=lumigrid-display-control
+RuntimeDirectoryMode=0750
+ExecStart=/usr/bin/python3 web.py
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+
+[Install]
+WantedBy=multi-user.target

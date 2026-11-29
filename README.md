@@ -1,6 +1,6 @@
 # LumiGrid
 
-Local lighting control for an ESP32 LED node, with a device-hosted interface and a SvelteKit dashboard.
+Local lighting control for an ESP32 LED node, with a device-hosted interface and a SvelteKit dashboard. The Raspberry Pi display target drives a HUB75 matrix wall for time and temperature.
 
 The firmware implements eight addressable lanes (WS2812 RGB or SK6812 RGBW), eight independent PCA9685 PWM channels, saved scenes, timelines, cue lists, Art-Net/sACN input and optional node synchronization. These are implemented capabilities, not a claim that every hardware combination has been bench-certified.
 
@@ -15,12 +15,13 @@ The firmware implements eight addressable lanes (WS2812 RGB or SK6812 RGBW), eig
 - [Power accounting and editor continuity — 2026-11-01, second batch](docs/qualification/2026-11-01-POWER-CONTINUITY.md)
 - [Output recovery, cue admission and verified updates — 2026-11-01, third batch](docs/qualification/2026-11-01-RECOVERY-UPDATES.md)
 
-## Two projects, one repository
+## Projects in this repository
 
 | Path | Responsibility |
 | --- | --- |
 | `LumigridLedNode/` | ESP-IDF firmware, PlatformIO environments and hardware validation scripts |
 | `lumigrid-lander-main/` | Public site, docs reader, operator dashboard and embedded HTML source |
+| [`lumigrid-pi-display/`](lumigrid-pi-display/) | Raspberry Pi HUB75 display, temperature and clock rotation, and local web controls |
 | `docs/` | Shared current guides and historical evidence |
 | `design/` | Shared visual tokens and component guidance |
 | `scripts/` | Cross-project checks and documentation synchronization |

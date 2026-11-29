@@ -1,0 +1,23 @@
+[Unit]
+Description=LumiGrid HUB75 display
+After=systemd-tmpfiles-setup.service
+
+[Service]
+WorkingDirectory=/opt/lumigrid-display
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=LUMIGRID_STATE_DIR=/var/lib/lumigrid-display
+Environment=LUMIGRID_RENDER_DIR=/run/lumigrid-display
+Environment=LUMIGRID_CONTROL_DIR=/run/lumigrid-display-control
+EnvironmentFile=/etc/lumigrid-display/hardware.env
+SupplementaryGroups=i2c
+ExecStart=/opt/lumigrid-display/venv/bin/python display.py $DISPLAY_ARGS
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/run/lumigrid-display
+RestrictAddressFamilies=AF_UNIX
+
+[Install]
+WantedBy=multi-user.target
