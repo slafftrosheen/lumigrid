@@ -192,6 +192,25 @@ class ApiTests(unittest.TestCase):
                                    headers={**self.auth, "Content-Type": "application/json"})
         self.assertEqual(response.status_code, 413)
 
+    def test_health_reports_unhealthy_output_even_while_thread_is_alive(self):
+        actual = self.runtime.status()
+        self.assertTrue(actual["output"]["healthy"])
+        self.assertIn("last_frame_age_seconds", actual["output"])
+        self.assertIn("failure_count", actual["output"])
+        for state in ["starting", "stalled", "error", "stopped"]:
+            status = copy.deepcopy(actual)
+            status["running"] = True
+            status["output"].update(state=state, healthy=False)
+            with self.subTest(state=state), patch.object(self.runtime, "status", return_value=status):
+                health = self.client.get("/api/health")
+                self.assertEqual(health.status_code, 503)
+                self.assertFalse(health.json()["ok"])
+                self.assertTrue(health.json()["auth_required"])
+                self.assertEqual(health.json()["output_state"], state)
+                readiness = self.client.get("/healthz")
+                self.assertEqual(readiness.status_code, 503)
+                self.assertEqual(readiness.json(), {"ok": False})
+
 
 class StreamLimitTests(unittest.IsolatedAsyncioTestCase):
     async def test_chunked_body_limit_does_not_trust_content_length(self):

@@ -5,11 +5,21 @@ set -Eeuo pipefail
 usage() {
   cat <<'EOF'
 Usage: sudo bash install.sh [--simulate | --hub75] [--config FILE] [--no-start]
+                           [--hotspot | --hotspot-on-reboot | --keep-network]
+                           [--hotspot-interface wlan0] [--hotspot-ssid NAME]
+                           [--hotspot-address 192.168.50.1/24]
 
 Default: simulator output. --hub75 requires Raspberry Pi 4, Trixie ARM64,
 and an existing config with backend=hub75 and confirmed=true.
 --config supplies the initial configuration only; existing settings are kept.
---no-start installs the release and service without enabling/starting it.
+--no-start leaves the service stopped; an existing boot-enabled state is kept.
+  A new installation is not enabled. An already-enabled service returns on reboot.
+--hotspot creates a persistent protected Wi-Fi access point, starting 60 seconds
+  after installation succeeds. It replaces a Wi-Fi client on the same radio.
+--hotspot-on-reboot prepares/enables it for the next boot without changing the
+  current connection. Recommended when installing over Wi-Fi SSH.
+--keep-network (default) leaves the existing networking choice unchanged.
+Hotspot credentials survive updates. Read them locally with the hotspot CLI.
 EOF
 }
 
@@ -17,6 +27,9 @@ TASK_MODE=simulator
 TASK_INITIAL_CONFIG=
 TASK_START=1
 TASK_MODE_SET=0
+TASK_NETWORK_MODE=keep
+TASK_NETWORK_SET=0
+TASK_HOTSPOT_OPTIONS=()
 while (($#)); do
   case "$1" in
     --simulate|--hub75)
@@ -30,10 +43,31 @@ while (($#)); do
       [[ -f "$TASK_INITIAL_CONFIG" ]] || { echo 'Configuration file not found.' >&2; exit 2; }
       shift 2 ;;
     --no-start) TASK_START=0; shift ;;
+    --hotspot|--hotspot-on-reboot|--keep-network)
+      ((TASK_NETWORK_SET == 0)) || { echo 'Choose one networking mode.' >&2; exit 2; }
+      TASK_NETWORK_SET=1
+      case "$1" in
+        --hotspot) TASK_NETWORK_MODE=now ;;
+        --hotspot-on-reboot) TASK_NETWORK_MODE=boot ;;
+        --keep-network) TASK_NETWORK_MODE=keep ;;
+      esac
+      shift ;;
+    --hotspot-interface|--hotspot-ssid|--hotspot-address)
+      (($# >= 2)) || { usage >&2; exit 2; }
+      TASK_HOTSPOT_OPTIONS+=("--${1#--hotspot-}" "$2")
+      shift 2 ;;
     --help|-h) usage; exit 0 ;;
     *) usage >&2; exit 2 ;;
   esac
 done
+if [[ "$TASK_NETWORK_MODE" == keep && ${#TASK_HOTSPOT_OPTIONS[@]} -gt 0 ]]; then
+  echo 'Hotspot options require --hotspot or --hotspot-on-reboot.' >&2
+  exit 2
+fi
+if ((TASK_START == 0)) && [[ "$TASK_NETWORK_MODE" != keep ]]; then
+  echo 'Use --keep-network with --no-start. Enable the hotspot after checking the application.' >&2
+  exit 2
+fi
 
 [[ $EUID -eq 0 ]] || { echo 'Run this installer with sudo.' >&2; exit 1; }
 [[ $(uname -s) == Linux ]] || { echo 'This installer requires Linux and systemd.' >&2; exit 1; }
@@ -41,6 +75,14 @@ for TASK_COMMAND in systemctl runuser tar flock; do
   command -v "$TASK_COMMAND" >/dev/null || { echo "Missing command: $TASK_COMMAND" >&2; exit 1; }
 done
 [[ -d /run/systemd/system ]] || { echo 'Start systemd before installing the service.' >&2; exit 1; }
+if [[ "$TASK_NETWORK_MODE" != keep ]]; then
+  # Check before apt: installing another network manager can itself change an
+  # existing networking stack. Raspberry Pi OS Trixie already uses this service.
+  systemctl is-active --quiet NetworkManager.service || {
+    echo 'Hotspot setup requires an already running NetworkManager. This installer does not replace a different network manager.' >&2
+    exit 1
+  }
+fi
 exec 9>/run/lock/lumigrid-matrix-install.lock
 flock -n 9 || { echo 'Another LumiGrid Matrix installation is running.' >&2; exit 1; }
 
@@ -92,9 +134,15 @@ if command -v apt-get >/dev/null; then
   apt-get update
   TASK_PACKAGES=(python3 python3-dev python3-venv git fonts-dejavu-core ca-certificates curl)
   [[ "$TASK_MODE" == hub75 ]] && TASK_PACKAGES+=(build-essential cmake ninja-build cython3)
+  [[ "$TASK_NETWORK_MODE" == keep ]] || TASK_PACKAGES+=(network-manager dnsmasq-base iw)
   apt-get install -y "${TASK_PACKAGES[@]}"
 else
   echo 'No apt-get found; using already installed Python, venv, pip, curl, and fonts.'
+fi
+if [[ "$TASK_NETWORK_MODE" != keep ]]; then
+  for TASK_COMMAND in nmcli iw ip systemd-run; do
+    command -v "$TASK_COMMAND" >/dev/null || { echo "Hotspot setup requires $TASK_COMMAND." >&2; exit 1; }
+  done
 fi
 command -v curl >/dev/null || { echo 'Install curl and retry.' >&2; exit 1; }
 python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else "Python 3.11 or newer is required")'
@@ -228,7 +276,7 @@ chown root:lumigrid "$TASK_ENV"
 chmod 0640 "$TASK_ENV"
 # Parse only the ordinary key=value data format accepted by this installer.
 # The file is never sourced as shell code and no credential is printed.
-TASK_HEALTH_URL=$("$TASK_RELEASE/venv/bin/python" - "$TASK_ENV" <<'PY'
+TASK_HEALTH_URL=$("$TASK_RELEASE/venv/bin/python" - "$TASK_ENV" "$TASK_NETWORK_MODE" <<'PY'
 import shlex
 import sys
 values = {}
@@ -249,6 +297,8 @@ if values.get("LUMIGRID_DROP_USER") != "lumigrid":
 if values.get("LUMIGRID_CONFIG") != "/var/lib/lumigrid-matrix/config.json":
     raise SystemExit("This service requires LUMIGRID_CONFIG=/var/lib/lumigrid-matrix/config.json.")
 host = values.get("LUMIGRID_HOST", "0.0.0.0")
+if sys.argv[2] != "keep" and host != "0.0.0.0":
+    raise SystemExit("Hotspot access requires LUMIGRID_HOST=0.0.0.0 in /etc/lumigrid-matrix/environment. Update that value and rerun the installer; the current network has not been switched.")
 host = {"0.0.0.0": "127.0.0.1", "::": "::1"}.get(host, host)
 port = int(values.get("LUMIGRID_PORT", "8080"))
 if not 1 <= port <= 65535:
@@ -299,9 +349,51 @@ echo 'Configuration: /var/lib/lumigrid-matrix/config.json'
 echo 'Logs: sudo journalctl -u lumigrid-matrix -f'
 if ((TASK_START == 0)); then
   echo 'Service is stopped. Start when ready: sudo systemctl enable --now lumigrid-matrix'
+  if ((TASK_WAS_ENABLED == 1)); then
+    echo 'Its existing boot-enabled state was preserved; it will start on the next reboot.'
+  fi
 else
   echo "Service is ready; local check: $TASK_HEALTH_URL"
 fi
 if [[ "$TASK_MODE" == hub75 ]]; then
   echo 'Panel refresh, scan pattern, colors and sensor readings still require physical validation.'
+fi
+
+# Provision network access only after the app's downloads, build, activation and
+# health gate have succeeded. A network setup error must not roll back a healthy
+# display. No profile activation is performed inside the SSH process itself.
+if [[ "$TASK_NETWORK_MODE" != keep ]]; then
+  echo 'Preparing the LumiGrid Wi-Fi hotspot. The current connection is still active.'
+  if ! "$TASK_ROOT/venv/bin/python" -m lumigrid_matrix.hotspot prepare "${TASK_HOTSPOT_OPTIONS[@]}"; then
+    echo 'The display application is installed, but hotspot preparation failed; the current network was not intentionally switched.' >&2
+    echo 'Correct the reported network issue and rerun the installer with --hotspot-on-reboot.' >&2
+    exit 1
+  fi
+  install -o root -g root -m 0644 "$TASK_ROOT/app/systemd/lumigrid-hotspot.service" \
+    /etc/systemd/system/lumigrid-hotspot.service
+  systemctl daemon-reload
+  systemctl enable lumigrid-hotspot.service
+  # Cancel our own prior delayed activation, never another application's timer.
+  systemctl stop lumigrid-hotspot-start.timer lumigrid-hotspot-start.service 2>/dev/null || true
+  systemctl reset-failed lumigrid-hotspot-start.timer lumigrid-hotspot-start.service 2>/dev/null || true
+  echo 'Hotspot credentials: sudo /opt/lumigrid-matrix/venv/bin/python -m lumigrid_matrix.hotspot credentials'
+  echo 'The Wi-Fi password and dashboard access key are separate credentials.'
+  if [[ "$TASK_NETWORK_MODE" == now ]]; then
+    systemd-run --quiet --collect --unit=lumigrid-hotspot-start --on-active=60s \
+      /usr/bin/systemctl restart lumigrid-hotspot.service
+    echo 'Hotspot activation is scheduled in 60 seconds. Save the credentials now.'
+    echo 'A Wi-Fi SSH connection on this radio will disconnect. Join the LumiGrid Wi-Fi network to reconnect.'
+  else
+    echo 'Hotspot enabled for the next boot. The current Wi-Fi connection is retained until reboot.'
+    echo 'Read the credentials now, then reboot when ready: sudo reboot'
+  fi
+else
+  # Keep the launch definition current when updating an already configured AP,
+  # without enabling, disabling, stopping or starting the user's network.
+  if [[ -f /etc/systemd/system/lumigrid-hotspot.service ]]; then
+    install -o root -g root -m 0644 "$TASK_ROOT/app/systemd/lumigrid-hotspot.service" \
+      /etc/systemd/system/lumigrid-hotspot.service
+    systemctl daemon-reload
+  fi
+  echo 'Existing network configuration retained. Add --hotspot to enable direct Wi-Fi access.'
 fi

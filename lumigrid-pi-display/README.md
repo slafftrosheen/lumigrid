@@ -29,6 +29,14 @@ control the LED Node's PWM/addressable outputs.
   placeholder on the display. Explicit demo readings are labeled **DEMO**.
 - systemd startup, staged releases, activation health checks and code rollback
   if installation fails. Saved settings and the access key survive updates.
+- Direct Wi-Fi access through a persistent WPA2 hotspot, with generated private
+  credentials, a fixed address and a separate boot service. Setup can wait for
+  reboot so a Wi-Fi SSH session can finish before its radio changes mode.
+- Observed hotspot/Ethernet status, copyable connection details and a diagnostics
+  download that excludes passwords, control keys and saved scene content.
+- Renderer heartbeat monitoring: a blocked output is reported as stalled even
+  if its thread is alive. The dashboard identifies stale previews and compares
+  the Pi's clock with the browser's clock to flag a possible offline clock error.
 
 The repository records **Joy-IT LED-Matrix01 panels: 64 × 64 pixels each**, in
 seven columns and two rows. The default canvas therefore matches the recorded
@@ -61,23 +69,43 @@ legacy implementation instead skipped temperature and held the clock.
 
 ## First run on the Pi
 
-Start with the simulator so the control interface can be used before GPIO is
-enabled:
+Use an internet connection for the initial dependency installation. Start with
+the simulator, and prepare the controller's own Wi-Fi network for the next boot:
 
 ```bash
 git clone https://github.com/slafftrosheen/lumigrid.git
 cd lumigrid/lumigrid-pi-display
-sudo bash install.sh --simulate
-hostname -I
+sudo bash install.sh --simulate --hotspot-on-reboot
 ```
 
-Open `http://<PI-IP>:8080` on a phone or computer on the same network. Retrieve
-the locally generated access key on the Pi and enter only its value in the
-dashboard:
+The hotspot uses the Pi's configured Wi-Fi country; set the actual installation
+country through Raspberry Pi Imager or `raspi-config` first. The installer
+refuses an unconfigured country or incompatible Wi-Fi adapter.
+
+Before rebooting, read the generated Wi-Fi name/password and the separate
+dashboard access key on the Pi:
 
 ```bash
+sudo /opt/lumigrid-matrix/venv/bin/python -m lumigrid_matrix.hotspot credentials
 sudo sed -n 's/^LUMIGRID_TOKEN=//p' /etc/lumigrid-matrix/environment
+sudo reboot
 ```
+
+Join **LumiGrid-<device suffix>** using its Wi-Fi password. Stay connected if
+your phone reports that this network has no internet. Open
+**http://192.168.50.1:8080** and enter the **dashboard access key**.
+The controller works locally without a router or internet connection.
+
+If you are using Ethernet or a local console and want activation without
+rebooting, use `--hotspot` instead: it schedules activation **60 seconds after
+successful installation**. Read/save the credentials during that interval.
+Switching the selected radio from client Wi-Fi to an AP disconnects a Wi-Fi
+SSH session. Other interfaces and saved client profiles are retained.
+
+Use `--keep-network` (the installer default) to retain the current networking
+choice. Without a hotspot, open `http://<PI-IP>:8080` using an address reported by
+`hostname -I`. Full setup, customization and recovery steps are in
+[NETWORK.md](docs/NETWORK.md).
 
 The default playlist shows the clock for 8 seconds and a temperature placeholder
 for 5 seconds. The temperature input is deliberately disabled. The browser has
@@ -87,6 +115,9 @@ The **Save changes** action applies the draft brightness/power, playlist and
 schedule settings. Pause/resume, next scene, show scene and diagnostic buttons
 are immediate controls. Hardware connection settings are saved for the next
 service start; the current output remains identified in the status panel.
+Duplicate/reorder scene actions edit the draft playlist. The **Connection**
+card reports observed network state independently of browser connectivity;
+saved hotspot details alone do not mean the radio is broadcasting.
 
 ## Enable physical output
 
@@ -132,6 +163,9 @@ The installer builds the native Python binding from the pinned upstream commit
 to initialize GPIO. The application initializes the service account's groups,
 requests the native UID/GID drop, and verifies it before starting HTTP. The
 network server refuses to run as root.
+Keep Ethernet connected for dependency downloads if the Wi-Fi radio is already
+serving the hotspot. Simultaneous client Wi-Fi and AP operation on one radio is
+not configured by this application.
 
 The SHT2x driver can be enabled once the **probe itself** is confirmed to expose
 compatible I²C. It uses bus 1, address `0x40` by default. This does not establish
@@ -180,6 +214,8 @@ absent. Invalid existing files cause an error and are preserved.
 | --- | --- |
 | `/var/lib/lumigrid-matrix/config.json` | Durable display and sensor settings |
 | `/etc/lumigrid-matrix/environment` | Access key, bind address, port and runtime identity |
+| `/etc/lumigrid-matrix/hotspot.json` | Root-only Wi-Fi credentials and managed profile identity |
+| `/etc/lumigrid-matrix/hotspot-public.json` | Non-secret connection details for the dashboard |
 | `/opt/lumigrid-matrix/app` | Active source release symlink |
 | `/opt/lumigrid-matrix/venv` | Active Python environment symlink |
 | `/opt/lumigrid-matrix/releases/` | Installed releases and activation rollback files |
@@ -193,7 +229,10 @@ curl --fail http://127.0.0.1:8080/healthz
 To update, pull the repository and rerun the installer for the current output
 mode. Existing config and credentials are retained. `--config FILE` supplies
 initial settings only; it does not overwrite a prior installation.
-`--no-start` stages and activates a release but leaves the service stopped.
+`--no-start` stages and activates a release but leaves the service stopped. A
+new service is not enabled; an existing enabled state is preserved, so that
+service returns on the next reboot. Hotspot setup cannot be combined with
+`--no-start`.
 
 The installer restores the previous code/service definition if activation
 fails. It does **not** undo settings the operator saved before the update. If
@@ -204,6 +243,13 @@ To remove the service while preserving recoverable settings and code:
 
 ```bash
 sudo bash uninstall.sh
+```
+
+Uninstalling the display service preserves an existing hotspot for SSH recovery.
+To stop that hotspot and its future boot activation separately:
+
+```bash
+sudo /opt/lumigrid-matrix/venv/bin/python -m lumigrid_matrix.hotspot disable
 ```
 
 Use the Pi's OS time synchronization or a correctly configured RTC. The
@@ -224,6 +270,8 @@ enable cross-origin controls.
 | `GET /healthz` | Minimal unauthenticated render-loop readiness |
 | `GET /api/health` | Readiness, application version, whether a key is required |
 | `GET /api/status` | Active backend/geometry, current scene, sensor health and pending restart |
+| `GET /api/network` | Cached observed interfaces/hotspot state; no passwords and no network mutation |
+| `GET /api/diagnostics` | Downloadable version, system, render health and network report; excludes secrets and scenes |
 | `GET /api/frame.png` | Latest rendered preview with effective brightness |
 | `GET /api/config` | `{config, revision, restart_required}` |
 | `PUT /api/config` | Save `{config, revision}`; stale revisions return HTTP 409 |

@@ -84,9 +84,10 @@ def main(argv: list[str] | None = None) -> int:
             raise PermissionError("The runtime user cannot write the configuration directory")
         from .runtime import MatrixRuntime
         from .api import create_app
+        from .network import NetworkMonitor
         import uvicorn
         runtime = MatrixRuntime(config, output)
-        app = create_app(runtime, store, token=token)
+        app = create_app(runtime, store, token=token, network_monitor=NetworkMonitor(port=args.port))
         logging.getLogger(__name__).info("Starting %s output; web interface on %s:%s", config.panels.backend, args.host, args.port)
         uvicorn.run(app, host=args.host, port=args.port, workers=1, lifespan="on",
                     access_log=False, proxy_headers=False)

@@ -1,9 +1,12 @@
 """Deterministic runtime and rendering checks without GPIO or live sensors."""
 
 from datetime import datetime, timedelta, timezone
+from concurrent.futures import ThreadPoolExecutor
 import io
 import threading
+import time
 import unittest
+from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 from PIL import Image
@@ -285,6 +288,76 @@ class RuntimeTests(unittest.TestCase):
             self.assertEqual(preview.size, (448, 128))
             self.assertIsNotNone(preview.getbbox())
 
+    def test_render_failures_are_counted_and_success_clears_current_error(self):
+        runtime = self.make_runtime()
+        runtime.tick()
+        self.clock.advance(2)
+        with patch.object(self.output, "show", side_effect=OSError("output unavailable")):
+            for _ in range(2):
+                with self.assertRaises(OSError):
+                    runtime.tick()
+        failed = runtime.status()
+        self.assertEqual(failed["output"]["state"], "error")
+        self.assertFalse(failed["output"]["healthy"])
+        self.assertEqual(failed["output"]["failure_count"], 2)
+        self.assertEqual(failed["output"]["consecutive_failures"], 2)
+        self.assertEqual(failed["output"]["last_frame_age_seconds"], 2)
+        self.assertEqual(failed["output_error"], "output unavailable")
+        runtime.tick()
+        recovered = runtime.status()
+        self.assertIsNone(recovered["output_error"])
+        self.assertEqual(recovered["output"]["failure_count"], 2)
+        self.assertEqual(recovered["output"]["consecutive_failures"], 0)
+        self.assertEqual(recovered["output"]["last_frame_age_seconds"], 0)
+
+    def test_blocked_output_is_stalled_without_blocking_status_or_png_reads(self):
+        entered, release = threading.Event(), threading.Event()
+
+        class BlockingOutput(FakeOutput):
+            calls = 0
+
+            def show(inner_self, frame, brightness):
+                inner_self.calls += 1
+                if inner_self.calls == 2:
+                    entered.set()
+                    if not release.wait(timeout=3):
+                        raise TimeoutError("test output was not released")
+                super().show(frame, brightness)
+
+        clock = FakeClock()
+        output = BlockingOutput()
+        runtime = MatrixRuntime(AppConfig(), output, monotonic=clock.monotonic,
+                                wall_clock=clock.wall_clock)
+        self.addCleanup(runtime.close)
+        self.addCleanup(release.set)
+        runtime.start()
+        self.assertTrue(entered.wait(timeout=1), "background renderer did not reach output")
+        clock.advance(6)
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            try:
+                # The blocking GPIO call must not retain the runtime status lock.
+                status = pool.submit(runtime.status).result(timeout=0.5)
+                png = pool.submit(runtime.preview_png).result(timeout=0.5)
+                self.assertTrue(png.startswith(b"\x89PNG"))
+                self.assertTrue(status["running"])
+                self.assertEqual(status["output"]["state"], "stalled")
+                self.assertFalse(status["output"]["healthy"])
+                self.assertEqual(status["output"]["last_frame_age_seconds"], 6)
+                self.assertEqual(status["output"]["failure_count"], 0)
+                clock.advance(1)
+                runtime.preview_png()
+                self.assertEqual(runtime.status()["output"]["last_frame_age_seconds"], 7)
+            finally:
+                release.set()
+        deadline = time.monotonic() + 1
+        while not runtime.status()["output"]["healthy"] and time.monotonic() < deadline:
+            time.sleep(0.005)
+        self.assertEqual(runtime.status()["output"]["state"], "ok")
+        self.assertEqual(runtime.status()["output"]["last_frame_age_seconds"], 0)
+        runtime.close()
+        self.assertEqual(runtime.status()["output"]["state"], "stopped")
+        self.assertFalse(runtime.status()["output"]["healthy"])
+
 
 class RenderTests(unittest.TestCase):
     def setUp(self):
@@ -319,6 +392,29 @@ class RenderTests(unittest.TestCase):
         live = render_scene(scene, (224, 16), self.now, self.sensor)
         demo = render_scene(scene, (224, 16), self.now, {**self.sensor, "state": "demo"})
         self.assertTrue(live.tobytes() != demo.tobytes(), "small displays must distinguish demonstration numbers")
+
+    def test_multiline_custom_text_fits_all_lines_without_render_error(self):
+        scene = SceneConfig(id="message", kind="text", text="FIRST\nSECOND")
+        frame = render_scene(scene, (448, 128), self.now, self.sensor)
+        occupied_rows = [frame.crop((0, y, frame.width, y + 1)).getbbox() is not None
+                         for y in range(frame.height)]
+        bands = sum(occupied and (index == 0 or not occupied_rows[index - 1])
+                    for index, occupied in enumerate(occupied_rows))
+        self.assertEqual(bands, 2, "both full text lines should be visible")
+        self.assertGreaterEqual(frame.getbbox()[1], 3)
+        self.assertLessEqual(frame.getbbox()[3], 125)
+        scene.text = "FIRST\r\nSECOND"
+        windows_text = render_scene(scene, (448, 128), self.now, self.sensor)
+        self.assertTrue(frame.tobytes() == windows_text.tobytes())
+
+    def test_excessive_line_breaks_preserve_content_as_one_line_on_tiny_canvas(self):
+        lines = ["A", "B", "C", "D", "E", "F", "G", "H"]
+        multiline = SceneConfig(id="dense", kind="text", text="\n".join(lines))
+        single = SceneConfig(id="flat", kind="text", text=" ".join(lines))
+        actual = render_scene(multiline, (128, 8), self.now, self.sensor)
+        expected = render_scene(single, (128, 8), self.now, self.sensor)
+        self.assertIsNotNone(actual.getbbox())
+        self.assertTrue(actual.tobytes() == expected.tobytes())
 
     def test_transitions_have_correct_endpoints_and_pixel_content(self):
         red = Image.new("RGB", (4, 2), "red")

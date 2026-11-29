@@ -1892,3 +1892,294 @@ dialog::backdrop {
     animation:none!important
   }
 }
+
+/* Direct access stays outside the display settings/save workflow. */
+.network-panel {
+  margin-bottom: 26px;
+}
+.network-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.network-state.active {
+  color: var(--ok);
+}
+.network-state.active .status-dot {
+  background: var(--ok);
+}
+.network-state.stale {
+  color: #ffc06c;
+}
+.network-state.stale .status-dot {
+  background: var(--amber);
+}
+.network-notice {
+  margin-top: 16px;
+  padding: 11px 14px;
+  border: 1px solid #4f432b;
+  border-radius: 8px;
+  background: #211c13;
+  color: #dcc7a5;
+  font-size: 11px;
+  line-height: 1.65;
+}
+.network-grid {
+  display: grid;
+  grid-template-columns: minmax(180px, .75fr) minmax(0, 1.25fr);
+  gap: 20px 32px;
+  margin-top: 22px;
+}
+.network-label {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.network-name-row,
+.network-address-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.network-name-row strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 19px;
+  font-weight: 550;
+  letter-spacing: -.4px;
+}
+.network-name-row .icon-button {
+  flex: none;
+  min-width: 40px;
+  min-height: 40px;
+}
+.network-address-row input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.network-address-row .button {
+  flex: none;
+  min-height: 44px;
+}
+.network-meta {
+  display: block;
+  margin-top: 7px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.6;
+}
+.network-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+}
+.network-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 13px;
+  color: var(--muted);
+  font-size: 10px;
+}
+.network-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 32px;
+  margin-top: 18px;
+}
+.network-details-grid .inner-details {
+  min-width: 0;
+}
+.network-details-grid .summary-value {
+  min-width: 0;
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.connection-steps {
+  margin: 0;
+  padding-left: 19px;
+  color: #d1d1d6;
+  font-size: 11px;
+  line-height: 1.7;
+}
+.connection-steps li + li {
+  margin-top: 8px;
+}
+.network-interface-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.network-interface-list li + li {
+  margin-top: 15px;
+  padding-top: 15px;
+  border-top: 1px solid var(--border);
+}
+.network-interface-heading,
+.network-interface-address {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.network-interface-heading strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  font-weight: 500;
+}
+.network-interface-heading > span {
+  color: var(--muted);
+  font-size: 9px;
+  white-space: nowrap;
+}
+.network-interface-address > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: #d1d1d6;
+  font-family: var(--mono);
+  font-size: 10px;
+}
+.network-interface-address .text-button {
+  flex: none;
+  min-height: 38px;
+  padding: 8px;
+}
+.scene-editor-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.scene-editor-actions .text-button {
+  min-height: 38px;
+}
+.config-tools > div {
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+.config-tools > .mono {
+  flex: none;
+}
+.copy-dialog textarea {
+  margin-top: 20px;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.7;
+}
+.clipboard-helper {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+}
+@media(max-width:780px) {
+  .network-grid {
+    gap: 17px 20px;
+    grid-template-columns: minmax(150px, .8fr) minmax(0, 1.2fr);
+  }
+  .network-address-row {
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+  .network-address-row input {
+    flex-basis: 100%;
+  }
+  .network-address-row .button {
+    min-height: 38px;
+  }
+  .network-name-row strong {
+    font-size: 17px;
+  }
+  .network-details-grid {
+    gap: 0 20px;
+  }
+  .network-panel {
+    margin-bottom: 20px;
+  }
+}
+@media(max-width:520px) {
+  .network-grid,
+  .network-details-grid {
+    grid-template-columns: 1fr;
+  }
+  .network-grid {
+    gap: 18px;
+    margin-top: 18px;
+  }
+  .network-state {
+    gap: 6px;
+    font-size: 10px;
+  }
+  .network-notice {
+    padding: 10px 12px;
+    font-size: 10px;
+  }
+  .network-name-row {
+    justify-content: space-between;
+  }
+  .network-name-row strong {
+    font-size: 18px;
+  }
+  .network-name-row .icon-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .network-address-row {
+    flex-wrap: nowrap;
+  }
+  .network-address-row input {
+    flex-basis: auto;
+    font-size: 11px;
+  }
+  .network-address-row .button {
+    padding: 9px 10px;
+    min-height: 44px;
+    font-size: 10px;
+  }
+  .network-actions {
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .network-actions .button {
+    min-height: 44px;
+    padding: 9px 10px;
+    font-size: 10px;
+  }
+  .network-actions .button svg {
+    width: 15px;
+    height: 15px;
+  }
+  .network-footer {
+    flex-wrap: wrap;
+    gap: 5px 12px;
+    margin-top: 15px;
+    font-size: 9px;
+  }
+  .network-details-grid {
+    gap: 15px;
+    margin-top: 16px;
+  }
+  .network-details-grid > [hidden] + .inner-details {
+    margin-top: 0;
+  }
+  .network-interface-address .text-button,
+  .scene-editor-actions .text-button {
+    min-height: 44px;
+  }
+  .config-tools > div {
+    gap: 4px 17px;
+  }
+}

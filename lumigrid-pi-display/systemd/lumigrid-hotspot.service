@@ -1,0 +1,28 @@
+[Unit]
+Description=LumiGrid direct Wi-Fi access point
+Wants=NetworkManager.service
+After=NetworkManager.service
+ConditionPathExists=/etc/lumigrid-matrix/hotspot.json
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=root
+Group=root
+WorkingDirectory=/opt/lumigrid-matrix/app
+ExecStart=/opt/lumigrid-matrix/venv/bin/python -m lumigrid_matrix.hotspot activate
+TimeoutStartSec=300
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/etc/lumigrid-matrix /etc/NetworkManager/system-connections /run/lock
+LockPersonality=true
+
+# No dependency on the renderer: direct access also allows SSH recovery if the
+# display fails. Stopping this unit alone does not change NetworkManager state;
+# use the root-only `hotspot disable` command for a complete network disable.
+
+[Install]
+WantedBy=multi-user.target

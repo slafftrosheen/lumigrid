@@ -14,6 +14,9 @@
     failures: 0, frameUrl: null, frameBusy: false, frameTimer: null,
     statusTimer: null, toastTimer: null, gridKey: null, pendingConfirmation: null,
     restartRequired: false,
+    network: null, lastKnownNetwork: null, networkError: '', networkStale: true,
+    networkLoading: false, networkTimer: null, networkUrl: '', networkSsid: '',
+    networkInterfaceKey: null, diagnosticsBusy: false, previewProblem: '',
   };
   try { state.token = sessionStorage.getItem(tokenStorageKey) || ''; } catch (_) { /* Session storage may be disabled. */ }
 
@@ -81,8 +84,204 @@
     state.toastTimer = setTimeout(() => { $('toast').hidden = true; }, error ? 9000 : 4500);
   }
 
+  function setText(id, text) {
+    if ($(id).textContent !== text) $(id).textContent = text;
+  }
+
+  function webAddress(value) {
+    if (typeof value !== 'string' || value.length > 2048) return '';
+    try {
+      const url = new URL(value);
+      return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.href : '';
+    } catch (_) { return ''; }
+  }
+
+  async function copyText(value, label) {
+    if (!value) return;
+    let copied = false;
+    if (navigator.clipboard?.writeText) {
+      try { await navigator.clipboard.writeText(value); copied = true; } catch (_) { /* HTTP or browser permission may deny this API. */ }
+    }
+    if (!copied) {
+      const previousFocus = document.activeElement;
+      const field = document.createElement('textarea');
+      field.value = value;
+      field.readOnly = true;
+      field.className = 'clipboard-helper';
+      field.setAttribute('aria-label', 'Copy connection details');
+      document.body.append(field);
+      field.select();
+      field.setSelectionRange(0, value.length);
+      try { copied = Boolean(document.execCommand?.('copy')); } catch (_) { copied = false; }
+      field.remove();
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+    }
+    if (copied) { toast(`${label} copied.`); return; }
+    $('copyHeading').textContent = label;
+    $('copyValue').value = value;
+    $('copyDialog').showModal();
+    $('copyValue').focus();
+    $('copyValue').select();
+  }
+
+  function downloadJson(value, filename) {
+    const url = URL.createObjectURL(new Blob([`${JSON.stringify(value, null, 2)}\n`], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function renderNetwork() {
+    const current = state.network;
+    const stale = state.networkStale || !state.connected;
+    const unavailable = Boolean(current && (!current.available || current.hotspot?.state === 'unavailable'));
+    const retained = Boolean(state.lastKnownNetwork && (stale || unavailable));
+    const display = retained ? state.lastKnownNetwork : current;
+    const hotspot = display?.hotspot || {};
+    state.networkSsid = typeof hotspot.ssid === 'string' ? hotspot.ssid : '';
+    state.networkUrl = webAddress(hotspot.url);
+    setText('networkSsid', state.networkSsid || (current?.hotspot?.state === 'not_configured' ? 'Not set up' : '—'));
+    $('networkUrl').value = state.networkUrl;
+    $('copySsidButton').disabled = !state.networkSsid;
+    $('copyAddressButton').disabled = !state.networkUrl;
+    $('copyNetworkButton').disabled = !state.networkSsid && !state.networkUrl;
+    let label = 'Waiting for device', stateClass = '', issue = '';
+    if (!state.connected) {
+      label = display ? 'Status not current' : 'Waiting for device';
+      stateClass = display ? 'stale' : '';
+      if (display) issue = 'The controller connection is unavailable. These are the last received connection details; the hotspot’s current state is unknown.';
+    } else if (state.networkError || stale) {
+      label = display ? 'Status not current' : state.networkLoading ? 'Checking' : 'Status unavailable';
+      stateClass = 'stale';
+      issue = state.networkError ? 'Network details could not be refreshed. Display controls still work through your current connection.' : '';
+    } else if (unavailable) {
+      label = 'Status unavailable';
+      stateClass = 'stale';
+      issue = current.error || 'The Pi cannot report its network state right now. Display controls still work through your current connection.';
+      if (retained) issue += ' Last known connection details are shown.';
+    } else if (current?.hotspot?.state === 'active') {
+      label = 'Broadcasting';
+      stateClass = 'active';
+    } else if (current?.hotspot?.state === 'inactive') {
+      label = 'Hotspot inactive';
+      issue = 'The display’s Wi-Fi is configured but is not broadcasting. You can continue using the current connection.';
+    } else if (current?.hotspot?.state === 'not_configured') {
+      label = 'Not set up';
+      issue = 'Direct Wi-Fi has not been set up on this Pi. You can still control the display through its current local-network connection.';
+    } else if (state.networkLoading) label = 'Checking';
+    $('networkState').className = `network-state ${stateClass}`;
+    setText('networkStateLabel', label);
+    setText('networkIssue', issue);
+    $('networkIssue').hidden = !issue;
+    setText('networkSecurity', hotspot.security === 'WPA2-Personal' ? 'Password protected · WPA2' : state.networkSsid ? 'Protection not reported' : 'Network protection appears after setup.');
+    setText('networkAddressHelp', retained || stale ? 'Last received address. Reconnect and refresh to verify availability.' : 'Open this address after joining the display’s Wi-Fi.');
+    const bootState = hotspot.boot_enabled === true ? 'Starts automatically with the Pi' : hotspot.boot_enabled === false ? 'Automatic hotspot start is off' : 'Automatic start status unavailable';
+    setText('networkBootState', hotspot.configured ? `${retained ? 'Last known: ' : ''}${bootState}` : hotspot.state === 'not_configured' ? 'Direct Wi-Fi setup required' : display ? 'Automatic start status unavailable' : 'Waiting for network details');
+    const checked = display?.checked_at ? new Date(display.checked_at) : null;
+    setText('networkChecked', checked && Number.isFinite(checked.getTime()) ? `${retained ? 'Last known check' : 'Checked'} ${checked.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Not checked yet');
+
+    const items = (Array.isArray(display?.interfaces) ? display.interfaces : []).filter((item) => item.type !== 'loopback' && item.name !== 'lo').map((item) => ({
+      name: item.name, type: item.type, state: item.state, connection: item.connection,
+      urls: [...new Set((Array.isArray(item.urls) ? item.urls : []).map(webAddress).filter((url) => url && url !== state.networkUrl))],
+    })).filter((item) => item.urls.length > 0);
+    const key = JSON.stringify({ hostname: display?.hostname, retained, stale, items });
+    if (key !== state.networkInterfaceKey) {
+      state.networkInterfaceKey = key;
+      const focused = $('networkInterfaceList').contains(document.activeElement);
+      $('networkInterfaceList').replaceChildren();
+      setText('networkHostname', typeof display?.hostname === 'string' ? display.hostname : '');
+      for (const item of items) {
+        const row = document.createElement('li');
+        const heading = document.createElement('div');
+        heading.className = 'network-interface-heading';
+        const name = document.createElement('strong');
+        const typeName = ['wifi', '802-11-wireless'].includes(item.type) ? 'Wi-Fi' : ['ethernet', '802-3-ethernet'].includes(item.type) ? 'Ethernet' : 'Local connection';
+        name.textContent = item.connection ? `${typeName} · ${item.connection}` : typeName;
+        const note = document.createElement('span');
+        note.textContent = retained || stale ? 'Last known' : String(item.state || 'State unknown');
+        heading.append(name, note);
+        row.append(heading);
+        for (const url of item.urls) {
+          const line = document.createElement('div');
+          line.className = 'network-interface-address';
+          const address = document.createElement('span');
+          address.textContent = url;
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'text-button';
+          button.textContent = 'Copy';
+          button.setAttribute('aria-label', `Copy ${typeName} address ${url}`);
+          button.addEventListener('click', () => copyText(url, 'Control address'));
+          line.append(address, button);
+          row.append(line);
+        }
+        $('networkInterfaceList').append(row);
+      }
+      $('networkInterfacesDetails').hidden = items.length === 0;
+      if (focused) ($('networkInterfaceList').querySelector('button') || $('network').querySelector('button'))?.focus({ preventScroll: true });
+    }
+  }
+
+  async function refreshNetwork() {
+    if (!state.connected || state.networkLoading || $('authDialog').open) return;
+    state.networkLoading = true;
+    updateAvailability();
+    renderNetwork();
+    try {
+      const data = await request('/api/network');
+      state.network = data;
+      state.networkError = '';
+      state.networkStale = false;
+      if (data.available && data.hotspot?.state !== 'unavailable') state.lastKnownNetwork = data;
+    } catch (error) {
+      state.networkError = error.message;
+      state.networkStale = true;
+      if (error.status === 401 || error.status === 403) handleFailure(error);
+    } finally {
+      state.networkLoading = false;
+      renderNetwork();
+      updateAvailability();
+    }
+  }
+
+  async function pollNetwork() {
+    try { if (!document.hidden) await refreshNetwork(); }
+    finally { state.networkTimer = setTimeout(pollNetwork, document.hidden ? 30000 : 10000); }
+  }
+
+  function renderPreviewHealth() {
+    const status = state.status || {};
+    const output = status.output;
+    let caption, stale = false;
+    if (!state.connected) {
+      caption = state.frameUrl ? 'Connection lost · last received frame' : 'Waiting for device';
+      stale = true;
+    } else if (state.previewProblem) {
+      caption = state.previewProblem;
+      stale = true;
+    } else if ((output && !output.healthy) || status.output_error || status.running === false) {
+      const labels = { starting: 'Waiting for renderer', stalled: 'Rendering stalled', error: 'Output error', stopped: 'Renderer stopped' };
+      const age = Number(output?.last_frame_age_seconds);
+      caption = `${labels[output?.state] || 'Output unavailable'} · last successful frame${output?.last_frame_age_seconds != null && Number.isFinite(age) ? ` ${Math.floor(age)}s ago` : ''}`;
+      stale = true;
+    } else if (!state.frameUrl) {
+      caption = 'Waiting for the first rendered frame';
+      stale = true;
+    } else {
+      caption = !status.power ? 'Output off · black frame' : status.mode === 'simulator' ? 'Live simulator frame · no physical LED output' : 'Live rendered frame · physical output requires a panel check';
+    }
+    $('displayStage').classList.toggle('frame-stale', stale);
+    $('previewIndicator').classList.toggle('active', !stale);
+    setText('previewCaption', caption);
+  }
+
   function openAuth(message = '') {
     state.connected = false;
+    state.networkStale = true;
     $('authError').textContent = message;
     $('connectionText').textContent = 'Control key required';
     $('connection').className = 'status-pill offline';
@@ -91,16 +290,20 @@
       $('controlKey').value = '';
       $('authDialog').showModal();
     }
+    renderNetwork();
+    renderPreviewHealth();
     updateAvailability();
   }
 
   function setConnection(connected, detail = '') {
+    const wasConnected = state.connected;
     state.connected = connected;
     $('connection').className = `status-pill ${connected ? 'online' : 'offline'}`;
     const label = connected ? 'Connected' : 'Reconnecting';
     if ($('connectionText').textContent !== label) $('connectionText').textContent = label;
     $('connectionIssue').hidden = connected || $('authDialog').open;
     if (!connected) {
+      state.networkStale = true;
       $('connectionDetail').textContent = detail || 'Checking the Raspberry Pi connection.';
       $('displayStage').classList.add('frame-stale');
       $('previewIndicator').classList.remove('active');
@@ -114,6 +317,12 @@
         }
         $('outputState').textContent = 'Last known state';
       }
+    }
+    renderNetwork();
+    renderPreviewHealth();
+    if (connected && !wasConnected && !state.networkLoading) {
+      clearTimeout(state.networkTimer);
+      state.networkTimer = setTimeout(pollNetwork, 0);
     }
     updateAvailability();
   }
@@ -157,6 +366,11 @@
     $('exportButton').disabled = !ready || state.saving;
     $('importButton').disabled = !ready || state.saving || state.loading;
     $('addSceneButton').disabled = !ready || state.saving || state.loading || state.draft.scenes.length >= 32;
+    $('addSceneButton').title = ready && state.draft.scenes.length >= 32 ? 'A playlist can contain up to 32 scenes' : 'Add a scene to the playlist';
+    $('refreshNetworkButton').disabled = !state.connected || state.networkLoading;
+    setText('refreshNetworkLabel', state.networkLoading ? 'Checking…' : 'Refresh');
+    $('diagnosticsButton').disabled = !state.connected || state.diagnosticsBusy;
+    setText('diagnosticsLabel', state.diagnosticsBusy ? 'Preparing diagnostics…' : 'Download diagnostics');
     for (const id of ['pauseButton', 'nextButton', 'testButton', 'stopTestButton']) {
       $(id).disabled = !ready || !state.connected || state.controlBusy || state.saving;
     }
@@ -186,6 +400,9 @@
       const unsaved = JSON.stringify(scene) !== JSON.stringify(saved);
       show.disabled = !state.connected || state.controlBusy || !scene?.enabled || !saved?.enabled || unsaved;
       show.title = unsaved ? 'Save this scene before showing it' : !scene?.enabled ? 'Enable and save this scene first' : 'Show this scene now';
+      const duplicate = card.querySelector('.scene-duplicate');
+      duplicate.disabled = !ready || state.saving || state.loading || state.draft.scenes.length >= 32;
+      duplicate.title = ready && state.draft.scenes.length >= 32 ? 'A playlist can contain up to 32 scenes' : 'Create a separate copy of this scene';
     });
   }
 
@@ -323,6 +540,14 @@
     $('modePill').textContent = isSimulator ? 'SIMULATOR' : status.mode === 'hub75' ? 'HUB75 OUTPUT' : String(status.mode || 'DEVICE');
     $('modePill').className = `mode-pill ${isSimulator ? 'simulator' : 'hardware'}`;
     $('deviceTime').textContent = typeof status.local_time === 'string' ? status.local_time.replace('T', ' ').replace(/\.\d+/, '').replace(/(?:[+-]\d{2}:\d{2}|Z)$/, '') : '—';
+    const piTime = Date.parse(status.local_time);
+    const clockDifference = Math.abs(piTime - Date.now()) / 1000;
+    const clockMismatch = Number.isFinite(clockDifference) && clockDifference > 90;
+    $('clockNotice').hidden = !clockMismatch;
+    if (clockMismatch) {
+      const minutes = Math.max(2, Math.round(clockDifference / 60));
+      setText('clockDetail', `The Pi’s clock differs from this device by about ${minutes} minutes. Check both clocks before relying on the displayed time; this comparison does not establish which clock is correct.`);
+    }
     const width = Number(status.width);
     const height = Number(status.height);
     const columns = Math.max(1, Math.min(64, Number(status.panel_columns) || 1));
@@ -382,6 +607,7 @@
     $('warningDetail').textContent = warnings.join(' · ');
     const uptime = Math.max(0, Number(status.uptime_seconds) || 0);
     $('uptime').textContent = `Uptime ${Math.floor(uptime / 3600)}h ${Math.floor(uptime / 60) % 60}m`;
+    renderPreviewHealth();
     markCurrentScene();
     updateAvailability();
   }
@@ -432,16 +658,13 @@
         $('frame').src = state.frameUrl;
         $('frame').hidden = false;
         $('previewEmpty').hidden = true;
-        $('displayStage').classList.remove('frame-stale');
-        $('previewIndicator').classList.add('active');
-        const status = state.status || {};
-        $('previewCaption').textContent = status.mode === 'simulator' ? 'Live simulator frame · no physical LED output' : status.power ? 'Live rendered frame · physical output requires a panel check' : 'Output off · black frame';
+        state.previewProblem = '';
+        renderPreviewHealth();
         if (oldUrl) URL.revokeObjectURL(oldUrl);
       }
     } catch (error) {
-      $('displayStage').classList.add('frame-stale');
-      $('previewIndicator').classList.remove('active');
-      $('previewCaption').textContent = 'Preview unavailable · retrying';
+      state.previewProblem = 'Preview unavailable · last received frame; retrying';
+      renderPreviewHealth();
       if (error.status === 401 || error.status === 403) handleFailure(error);
     } finally { state.frameBusy = false; state.frameTimer = setTimeout(pollFrame, 500); }
   }
@@ -503,6 +726,22 @@
     if (callback) callback(accepted);
   }
 
+  function newSceneId(kind) {
+    let id;
+    do { id = `${kind}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`; }
+    while (state.draft.scenes.some((scene) => scene.id === id));
+    return id;
+  }
+
+  function focusScene(id, selector = 'summary') {
+    const card = [...document.querySelectorAll('.scene-card')].find((item) => item.dataset.sceneId === id);
+    if (!card) return;
+    let target = card.querySelector(selector);
+    if (!target || target.disabled) target = card.querySelector('summary');
+    target?.focus({ preventScroll: true });
+    card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+
   $('configForm').addEventListener('submit', saveConfiguration);
   $('configForm').addEventListener('input', (event) => {
     const field = event.target;
@@ -532,24 +771,37 @@
     const index = state.draft.scenes.findIndex((scene) => scene.id === card.dataset.sceneId);
     if (index < 0) return;
     if (button.classList.contains('scene-show')) { control({ action: 'show', scene_id: card.dataset.sceneId }); return; }
-    if (button.classList.contains('scene-up') && index > 0) [state.draft.scenes[index - 1], state.draft.scenes[index]] = [state.draft.scenes[index], state.draft.scenes[index - 1]];
-    else if (button.classList.contains('scene-down') && index < state.draft.scenes.length - 1) [state.draft.scenes[index + 1], state.draft.scenes[index]] = [state.draft.scenes[index], state.draft.scenes[index + 1]];
-    else if (button.classList.contains('scene-delete') && state.draft.scenes.length > 1) state.draft.scenes.splice(index, 1);
-    else return;
-    renderScenes();
+    let focusId = card.dataset.sceneId, focusTarget = 'summary', expandedId = null;
+    if (button.classList.contains('scene-up') && index > 0) {
+      [state.draft.scenes[index - 1], state.draft.scenes[index]] = [state.draft.scenes[index], state.draft.scenes[index - 1]];
+      focusTarget = '.scene-up';
+    } else if (button.classList.contains('scene-down') && index < state.draft.scenes.length - 1) {
+      [state.draft.scenes[index + 1], state.draft.scenes[index]] = [state.draft.scenes[index], state.draft.scenes[index + 1]];
+      focusTarget = '.scene-down';
+    } else if (button.classList.contains('scene-delete') && state.draft.scenes.length > 1) {
+      state.draft.scenes.splice(index, 1);
+      focusId = state.draft.scenes[Math.min(index, state.draft.scenes.length - 1)].id;
+    } else if (button.classList.contains('scene-duplicate') && state.draft.scenes.length < 32) {
+      const duplicate = clone(state.draft.scenes[index]);
+      duplicate.id = newSceneId(duplicate.kind);
+      state.draft.scenes.splice(index + 1, 0, duplicate);
+      focusId = expandedId = duplicate.id;
+      focusTarget = duplicate.kind === 'text' ? '[data-field="text"]' : '[data-field="duration"]';
+      toast('Scene duplicated. Save changes to add the copy to your playlist.');
+    } else return;
+    renderScenes(expandedId);
     setDirty();
+    focusScene(focusId, focusTarget);
   });
 
   $('addSceneButton').addEventListener('click', () => {
     if (!state.draft || state.draft.scenes.length >= 32) return;
     const kind = $('newSceneKind').value;
-    const id = `${kind}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    const id = newSceneId(kind);
     state.draft.scenes.push({ id, kind, enabled: true, duration: 10, color: kind === 'humidity' ? '#00d4ff' : kind === 'temperature' ? '#ff9500' : '#ff2d55', text: kind === 'text' ? 'LUMIGRID' : '', font: 'sans', show_seconds: false, format_24h: true, temperature_unit: 'C', date_format: '%d.%m.%Y' });
     renderScenes(id);
     setDirty();
-    const card = [...document.querySelectorAll('.scene-card')].find((item) => item.dataset.sceneId === id);
-    card?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    card?.querySelector('summary')?.focus({ preventScroll: true });
+    focusScene(id);
   });
 
   $('pauseButton').addEventListener('click', () => control({ action: state.status?.paused ? 'resume' : 'pause' }));
@@ -561,6 +813,17 @@
   });
   $('stopTestButton').addEventListener('click', () => control({ action: 'stop_test' }));
   $('showGrid').addEventListener('change', () => { $('panelGrid').hidden = !$('showGrid').checked; });
+  $('refreshNetworkButton').addEventListener('click', refreshNetwork);
+  $('copySsidButton').addEventListener('click', () => copyText(state.networkSsid, 'Wi-Fi network name'));
+  $('copyAddressButton').addEventListener('click', () => copyText(state.networkUrl, 'Control address'));
+  $('copyNetworkButton').addEventListener('click', () => {
+    const details = [];
+    if (state.networkSsid) details.push(`Wi-Fi: ${state.networkSsid}`);
+    if (state.networkUrl) details.push(`Control address: ${state.networkUrl}`);
+    if (state.networkStale || !state.connected || !state.network?.available || state.network?.hotspot?.state === 'unavailable') details.push('Last known details — reconnect and refresh to verify availability.');
+    if (details.length) copyText(details.join('\n'), 'Connection details');
+  });
+  $('closeCopyButton').addEventListener('click', () => $('copyDialog').close());
   $('retryButton').addEventListener('click', () => { state.failures = 0; connect(); });
   $('lockButton').addEventListener('click', () => openAuth());
   $('authDialog').addEventListener('cancel', (event) => { event.preventDefault(); });
@@ -597,16 +860,22 @@
 
   $('exportButton').addEventListener('click', () => {
     if (!state.draft) return;
-    const blob = new Blob([`${JSON.stringify(state.draft, null, 2)}\n`], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'lumigrid-matrix-config.json';
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadJson(state.draft, 'lumigrid-matrix-config.json');
     toast(state.dirty ? 'Exported your current settings, including unsaved edits.' : 'Settings exported. The control key is not included.');
+  });
+  $('diagnosticsButton').addEventListener('click', async () => {
+    if (!state.connected || state.diagnosticsBusy) return;
+    state.diagnosticsBusy = true;
+    updateAvailability();
+    try {
+      const diagnostics = await request('/api/diagnostics');
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+      downloadJson(diagnostics, `lumigrid-diagnostics-${stamp}.json`);
+      toast('Diagnostics downloaded. Settings and access keys are excluded.');
+    } catch (error) {
+      if (error.status === 401 || error.status === 403) handleFailure(error);
+      else toast(error.message, true);
+    } finally { state.diagnosticsBusy = false; updateAvailability(); }
   });
   $('importButton').addEventListener('click', () => $('importFile').click());
   $('importFile').addEventListener('change', async () => {
@@ -641,16 +910,18 @@
   window.addEventListener('pagehide', () => {
     clearTimeout(state.statusTimer);
     clearTimeout(state.frameTimer);
+    clearTimeout(state.networkTimer);
     if (state.frameUrl) URL.revokeObjectURL(state.frameUrl);
   });
   window.addEventListener('pageshow', (event) => {
-    if (event.persisted) { pollStatus(); pollFrame(); }
+    if (event.persisted) { state.networkStale = true; pollStatus(); pollFrame(); pollNetwork(); }
   });
   $('frame').addEventListener('error', () => {
-    $('displayStage').classList.add('frame-stale');
-    $('previewCaption').textContent = 'Preview could not be decoded · retrying';
+    state.previewProblem = 'Preview could not be decoded · retrying';
+    renderPreviewHealth();
   });
 
   pollStatus();
   pollFrame();
+  pollNetwork();
 })();

@@ -13,6 +13,7 @@ LABELS = {
     "clock": "Clock", "temperature": "Temperature", "humidity": "Humidity",
     "date": "Date", "text": "Custom text",
 }
+TEXT_LINE_SPACING = 2
 
 
 @lru_cache(maxsize=256)
@@ -29,12 +30,22 @@ def _font(size: int, family: str = "sans") -> ImageFont.FreeTypeFont | ImageFont
         return ImageFont.load_default(size=size)
 
 
+@lru_cache(maxsize=1024)
+def _text_bounds(text: str, font: ImageFont.FreeTypeFont | ImageFont.ImageFont):
+    """Measure exactly what is drawn, including line breaks and line spacing."""
+    if "\n" not in text:
+        return font.getbbox(text or " ")
+    draw = ImageDraw.Draw(Image.new("L", (1, 1)))
+    return draw.multiline_textbbox((0, 0), text, font=font,
+                                   spacing=TEXT_LINE_SPACING, align="center")
+
+
 def _fit(text: str, width: int, height: int, family: str, *, fit_width: bool = True):
     low, high, chosen = 1, max(2, height * 2), _font(1, family)
     while low <= high:
         size = (low + high) // 2
         font = _font(size, family)
-        left, top, right, bottom = font.getbbox(text or " ")
+        left, top, right, bottom = _text_bounds(text, font)
         if bottom - top <= height and (not fit_width or right - left <= width):
             chosen, low = font, size + 1
         else:
@@ -54,7 +65,8 @@ def scene_text(scene: Any, now: datetime, sensor: dict) -> tuple[str, str]:
     if scene.kind == "date":
         return now.strftime(scene.date_format), ""
     if scene.kind == "text":
-        return scene.text or "LUMIGRID", ""
+        text = scene.text.replace("\r\n", "\n").replace("\r", "\n")
+        return text if text.strip() else "LUMIGRID", ""
     state = sensor.get("state", "starting")
     valid = state in ("ok", "demo")
     label = "DEMO" if state == "demo" else ""
@@ -90,16 +102,24 @@ def render_scene(scene: Any, size: tuple[int, int], now: datetime,
     value_height = max(1, height - margin * 2 - label_height - (2 if label_height else 0))
     font = _fit(text, width - margin * 2, value_height, scene.font,
                 fit_width=scene.kind != "text")
-    left, top, right, bottom = font.getbbox(text)
+    left, top, right, bottom = _text_bounds(text, font)
+    if "\n" in text and bottom - top > value_height:
+        # A very short canvas cannot fit arbitrarily many lines, even at the
+        # smallest font. Retain their content as a scrolling line instead.
+        text = " ".join(part.strip() for part in text.splitlines() if part.strip())
+        font = _fit(text, width - margin * 2, value_height, scene.font, fit_width=False)
+        left, top, right, bottom = _text_bounds(text, font)
     text_width, text_height = right - left, bottom - top
     y = margin + (value_height - text_height) // 2 - top
     if scene.kind == "text" and text_width > width - margin * 2:
         gap = max(16, width // 4)
         offset = int(max(0.0, elapsed) * 28) % (text_width + gap)
         for x in (-offset, -offset + text_width + gap):
-            draw.text((x - left, y), text, font=font, fill=scene.color)
+            draw.multiline_text((x - left, y), text, font=font, fill=scene.color,
+                                spacing=TEXT_LINE_SPACING, align="center")
     else:
-        draw.text(((width - text_width) // 2 - left, y), text, font=font, fill=scene.color)
+        draw.multiline_text(((width - text_width) // 2 - left, y), text, font=font, fill=scene.color,
+                            spacing=TEXT_LINE_SPACING, align="center")
     if label_height:
         label_font = _fit(label, width - 2 * margin, label_height, "mono")
         ll, lt, lr, lb = label_font.getbbox(label)

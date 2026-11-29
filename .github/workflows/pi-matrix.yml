@@ -1,0 +1,47 @@
+name: Raspberry Pi matrix controller
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'lumigrid-pi-display/**'
+      - '.github/workflows/pi-matrix.yml'
+  pull_request:
+    paths:
+      - 'lumigrid-pi-display/**'
+      - '.github/workflows/pi-matrix.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  host-tests:
+    name: Python ${{ matrix.python }} host contracts
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.13']
+    defaults:
+      run:
+        working-directory: lumigrid-pi-display
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install application and test dependencies
+        run: python -m pip install '.[test]'
+      - name: Host tests without GPIO or network mutation
+        run: python -m unittest discover -s tests -v
+      - name: Syntax and configuration checks
+        run: |
+          python -m compileall -q lumigrid_matrix
+          python -m lumigrid_matrix --config config/defaults.json --check-config
+          bash -n install.sh uninstall.sh
+          node --check lumigrid_matrix/web/app.js
+          git diff --check

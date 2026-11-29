@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 import hmac
 import os
 from pathlib import Path
+import platform
 import threading
 from typing import Annotated, Literal
 
@@ -17,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from . import __version__
 from .config import AppConfig, ConfigConflict, ConfigStore
+from .network import NetworkMonitor
 from .runtime import MatrixRuntime
 
 MAX_REQUEST_BYTES = 64 * 1024
@@ -70,10 +73,12 @@ class ControlCommand(BaseModel):
     seconds: Annotated[float, Field(ge=1, le=30)] = 10
 
 
-def create_app(runtime: MatrixRuntime, store: ConfigStore, *, token: str | None) -> FastAPI:
+def create_app(runtime: MatrixRuntime, store: ConfigStore, *, token: str | None,
+               network_monitor: NetworkMonitor | None = None) -> FastAPI:
     """The CLI permits missing auth only on an explicitly loopback listener."""
     configuration_lock = threading.RLock()
     bearer = HTTPBearer(auto_error=False)
+    network = network_monitor if network_monitor is not None else NetworkMonitor()
 
     @asynccontextmanager
     async def lifespan(_app):
@@ -120,19 +125,47 @@ def create_app(runtime: MatrixRuntime, store: ConfigStore, *, token: str | None)
     @app.get("/api/health")
     def health():
         state = runtime.status()
-        ok = state["running"] and state["output_error"] is None
-        return JSONResponse({"ok": ok, "auth_required": bool(token), "version": __version__},
+        ok = state["output"]["healthy"]
+        return JSONResponse({"ok": ok, "auth_required": bool(token), "version": __version__,
+                             "output_state": state["output"]["state"]},
                             status_code=200 if ok else 503)
 
     @app.get("/healthz")
     def readiness():
         state = runtime.status()
-        ok = state["running"] and state["output_error"] is None
+        ok = state["output"]["healthy"]
         return JSONResponse({"ok": ok}, status_code=200 if ok else 503)
 
     @app.get("/api/status", dependencies=protected)
     def status():
         return runtime.status()
+
+    @app.get("/api/network", dependencies=protected)
+    def network_status():
+        # Read-only, bounded and cached. This process cannot provision Wi-Fi or
+        # read the root-only hotspot password; display work remains independent.
+        return network.status()
+
+    @app.get("/api/diagnostics", dependencies=protected)
+    def diagnostics():
+        state = runtime.status()
+        safe_runtime = {key: state[key] for key in (
+            "mode", "running", "power", "paused", "scene_kind", "scene_count",
+            "brightness", "width", "height", "panel_cols", "panel_rows", "frame_id",
+            "uptime_seconds", "local_time", "restart_required", "output",
+        )}
+        safe_runtime["output_error_present"] = bool(state["output_error"])
+        safe_runtime["sensor"] = {key: state["sensor"][key] for key in ("backend", "state", "age_seconds")}
+        safe_runtime["sensor"]["error_present"] = bool(state["sensor"]["error"])
+        report = {
+            "schema_version": 1, "version": __version__,
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "system": {"os": platform.system(), "kernel": platform.release(),
+                       "architecture": platform.machine(), "python": platform.python_version()},
+            "runtime": safe_runtime, "network": network.status(),
+            "contents": "Includes device addresses and Wi-Fi name. Excludes passwords, control keys, saved scenes and raw error logs.",
+        }
+        return JSONResponse(report, headers={"Content-Disposition": 'attachment; filename="lumigrid-diagnostics.json"'})
 
     def config_response(config: AppConfig, revision: str):
         return {"config": config.model_dump(mode="json"), "revision": revision,

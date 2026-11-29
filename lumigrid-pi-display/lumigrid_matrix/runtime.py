@@ -18,6 +18,7 @@ from .render import LABELS, render_scene, render_test, transition_frame
 
 LOG = logging.getLogger(__name__)
 SENSOR_CONNECTION_FIELDS = ("backend", "i2c_bus", "address")
+RENDER_STALL_SECONDS = 5.0
 
 
 def effective_brightness(display, local_time: datetime) -> int:
@@ -62,6 +63,9 @@ class MatrixRuntime:
         self._sensor_at: float | None = None
         self._sensor_error: str | None = None
         self._output_error: str | None = None
+        self._last_frame_at: float | None = None
+        self._output_failure_count = 0
+        self._consecutive_output_failures = 0
         self._render_thread: threading.Thread | None = None
         self._sensor_thread: threading.Thread | None = None
         self._closed = False
@@ -201,6 +205,16 @@ class MatrixRuntime:
 
     def tick(self) -> None:
         """One render step; exposed for deterministic host tests without threads."""
+        try:
+            self._render_frame()
+        except Exception as exc:
+            with self._lock:
+                self._output_error = str(exc) or type(exc).__name__
+                self._output_failure_count += 1
+                self._consecutive_output_failures += 1
+            raise
+
+    def _render_frame(self) -> None:
         now = self._monotonic()
         with self._lock:
             config = self._config
@@ -233,16 +247,17 @@ class MatrixRuntime:
             self._frame_id += 1
             self._brightness = brightness
             self._output_error = None
+            self._last_frame_at = self._monotonic()
+            self._consecutive_output_failures = 0
 
     def _render_loop(self) -> None:
         while not self._stop.is_set():
             before = self._monotonic()
             try:
                 self.tick()
-            except Exception as exc:
+            except Exception:
                 with self._lock:
-                    first_failure = self._output_error is None
-                    self._output_error = str(exc)
+                    first_failure = self._consecutive_output_failures == 1
                 if first_failure:
                     LOG.exception("Display output failed; retrying once per second")
                 self._stop.wait(1)
@@ -319,6 +334,27 @@ class MatrixRuntime:
                 warnings.append("Panel test brightness is capped at 20%; test stops automatically")
             elapsed = self._elapsed(now)
             running = self._render_thread is not None and self._render_thread.is_alive() and not self._stop.is_set()
+            frame_age = None if self._last_frame_at is None else max(0.0, now - self._last_frame_at)
+            if self._closed or self._stop.is_set():
+                output_state = "stopped"
+            elif self._output_error is not None:
+                output_state = "error"
+            elif self._render_thread is None:
+                output_state = "starting"
+            elif not running:
+                output_state = "stopped"
+            elif frame_age is None:
+                output_state = "starting"
+            elif frame_age > RENDER_STALL_SECONDS:
+                output_state = "stalled"
+            else:
+                output_state = "ok"
+            if output_state == "stalled":
+                warnings.append("Output stalled: no rendered frame completed in the last 5 seconds")
+            elif output_state == "error":
+                warnings.append("Output error: showing the last successful frame while retrying")
+            elif output_state == "stopped":
+                warnings.append("Display renderer is stopped")
             return {
                 "mode": self._active_panels.backend, "running": running,
                 "power": self._config.display.power, "paused": self._paused_at is not None,
@@ -335,6 +371,13 @@ class MatrixRuntime:
                 "local_time": self._wall_clock().astimezone(ZoneInfo(self._config.display.timezone)).isoformat(),
                 "sensor": self.sensor_status(now), "restart_required": self.restart_required,
                 "output_error": self._output_error, "warnings": warnings,
+                "output": {
+                    "state": output_state, "healthy": output_state == "ok",
+                    "last_frame_age_seconds": None if frame_age is None else round(frame_age, 3),
+                    "stall_timeout_seconds": RENDER_STALL_SECONDS,
+                    "failure_count": self._output_failure_count,
+                    "consecutive_failures": self._consecutive_output_failures,
+                },
                 "test_pattern": self._test_pattern if testing else None,
                 "test_remaining_seconds": round(max(0, self._test_until - now), 1) if testing else 0,
             }
