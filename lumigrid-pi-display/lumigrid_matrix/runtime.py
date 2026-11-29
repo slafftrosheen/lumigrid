@@ -1,0 +1,340 @@
+"""A monotonic scene scheduler and independently polled sensor service."""
+
+from __future__ import annotations
+
+import io
+import logging
+import math
+import threading
+import time
+from datetime import datetime, timezone
+from typing import Callable
+from zoneinfo import ZoneInfo
+
+from PIL import Image, ImageEnhance
+
+from .config import AppConfig
+from .render import LABELS, render_scene, render_test, transition_frame
+
+LOG = logging.getLogger(__name__)
+SENSOR_CONNECTION_FIELDS = ("backend", "i2c_bus", "address")
+
+
+def effective_brightness(display, local_time: datetime) -> int:
+    """Night settings cap the daytime brightness; midnight-spanning windows work."""
+    value = display.brightness if display.power else 0
+    night = display.night
+    if not night.enabled:
+        return value
+    minute = local_time.hour * 60 + local_time.minute
+    start = int(night.start[:2]) * 60 + int(night.start[3:])
+    end = int(night.end[:2]) * 60 + int(night.end[3:])
+    active = start <= minute < end if start < end else minute >= start or minute < end
+    return min(value, night.brightness) if active else value
+
+
+class MatrixRuntime:
+    def __init__(self, config: AppConfig, output, *, sensor_factory: Callable | None = None,
+                 monotonic: Callable[[], float] = time.monotonic,
+                 wall_clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc)):
+        self._lock = threading.RLock()
+        self._stop = threading.Event()
+        self._config = config.model_copy(deep=True)
+        self._active_panels = config.panels.model_copy(deep=True)
+        self._active_sensor = config.sensor.model_copy(deep=True)
+        self._output = output
+        self._sensor_factory = sensor_factory
+        self._monotonic, self._wall_clock = monotonic, wall_clock
+        self._started = monotonic()
+        self._scene_started = self._started
+        self._scene_id = next(s.id for s in config.scenes if s.enabled)
+        self._paused_at: float | None = None
+        self._transition_from: Image.Image | None = None
+        self._transition_started = self._started
+        self._test_pattern: str | None = None
+        self._test_until = 0.0
+        self._last_raw = Image.new("RGB", (output.width, output.height), "black")
+        self._frame = self._last_raw.copy()
+        self._frame_id = 0
+        self._png: bytes | None = None
+        self._png_at = -math.inf
+        self._sensor_sample: tuple[float, float] | None = None
+        self._sensor_at: float | None = None
+        self._sensor_error: str | None = None
+        self._output_error: str | None = None
+        self._render_thread: threading.Thread | None = None
+        self._sensor_thread: threading.Thread | None = None
+        self._closed = False
+        self._brightness = 0
+
+    @property
+    def restart_required(self) -> bool:
+        with self._lock:
+            return (self._config.panels != self._active_panels or any(
+                getattr(self._config.sensor, field) != getattr(self._active_sensor, field)
+                for field in SENSOR_CONNECTION_FIELDS
+            ))
+
+    def apply_config(self, config: AppConfig) -> None:
+        """Publish a validated immutable snapshot; hardware changes wait for restart."""
+        with self._lock:
+            self._config = config.model_copy(deep=True)
+            enabled = [scene for scene in config.scenes if scene.enabled]
+            if not any(scene.id == self._scene_id for scene in enabled):
+                self._select(enabled[0].id, self._monotonic())
+            self._png_at = -math.inf
+
+    def start(self) -> None:
+        if self._render_thread is not None:
+            return
+        if self._closed:
+            raise RuntimeError("A closed runtime cannot be restarted")
+        # A valid first frame exists before the HTTP listener opens.
+        self.tick()
+        if self._active_sensor.backend != "disabled":
+            self._sensor_thread = threading.Thread(target=self._poll_sensor, name="matrix-sensor", daemon=True)
+            self._sensor_thread.start()
+        self._render_thread = threading.Thread(target=self._render_loop, name="matrix-render", daemon=True)
+        self._render_thread.start()
+
+    def close(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        self._stop.set()
+        for thread in (self._render_thread, self._sensor_thread):
+            if thread is not None:
+                thread.join(timeout=3)
+        # The renderer owns output while alive. Do not race a blocked native swap.
+        if self._render_thread is None or not self._render_thread.is_alive():
+            self._output.close()
+        else:
+            LOG.error("Renderer did not stop; process termination must release the native driver")
+
+    def _elapsed(self, now: float) -> float:
+        return max(0.0, (self._paused_at if self._paused_at is not None else now) - self._scene_started)
+
+    def _select(self, scene_id: str, now: float) -> None:
+        self._transition_from = self._last_raw.copy()
+        self._transition_started = now
+        self._scene_id, self._scene_started = scene_id, now
+        if self._paused_at is not None:
+            self._paused_at = now
+
+    def control(self, action: str, *, scene_id: str | None = None,
+                pattern: str | None = None, seconds: float = 10) -> dict:
+        with self._lock:
+            now = self._monotonic()
+            enabled = [scene for scene in self._config.scenes if scene.enabled]
+            if action == "pause":
+                if self._paused_at is None:
+                    self._paused_at = now
+            elif action == "resume":
+                if self._paused_at is not None:
+                    self._scene_started += now - self._paused_at
+                    self._paused_at = None
+            elif action == "next":
+                index = next(i for i, scene in enumerate(enabled) if scene.id == self._scene_id)
+                self._select(enabled[(index + 1) % len(enabled)].id, now)
+            elif action == "show":
+                if scene_id not in {scene.id for scene in enabled}:
+                    raise ValueError("Choose an enabled scene to show")
+                self._select(scene_id, now)
+            elif action == "test":
+                if pattern not in {"grid", "red", "green", "blue", "white"}:
+                    raise ValueError("Choose grid, red, green, blue or white")
+                if not math.isfinite(seconds) or not 1 <= seconds <= 30:
+                    raise ValueError("A panel test must last 1–30 seconds")
+                self._test_pattern, self._test_until = pattern, now + seconds
+            elif action == "stop_test":
+                self._test_pattern = None
+            else:
+                raise ValueError("Unknown control action")
+            self._png_at = -math.inf
+        return self.status()
+
+    def _advance(self, now: float):
+        enabled = [scene for scene in self._config.scenes if scene.enabled]
+        index = next(i for i, scene in enumerate(enabled) if scene.id == self._scene_id)
+        if self._paused_at is None:
+            elapsed = self._elapsed(now)
+            total = sum(scene.duration for scene in enabled)
+            if elapsed >= total:
+                cycles = int(elapsed // total)
+                self._scene_started += cycles * total
+                elapsed -= cycles * total
+            previous_id = self._scene_id
+            while elapsed >= enabled[index].duration:
+                duration = enabled[index].duration
+                self._scene_started += duration
+                elapsed -= duration
+                index = (index + 1) % len(enabled)
+            self._scene_id = enabled[index].id
+            if self._scene_id != previous_id:
+                self._transition_from = self._last_raw.copy()
+                self._transition_started = now
+        return enabled[index]
+
+    def sensor_status(self, now: float | None = None) -> dict:
+        with self._lock:
+            now = self._monotonic() if now is None else now
+            backend = self._active_sensor.backend
+            age = None if self._sensor_at is None else max(0.0, now - self._sensor_at)
+            state = "disabled" if backend == "disabled" else "starting"
+            if self._sensor_sample is not None:
+                state = "demo" if backend == "demo" else "ok"
+            if self._sensor_error:
+                state = "error"
+            if age is not None and age > self._config.sensor.stale_seconds:
+                state = "stale"
+            temperature = humidity = None
+            if state in {"ok", "demo"} and self._sensor_sample is not None:
+                temperature = self._sensor_sample[0] + self._config.sensor.temperature_offset
+                humidity = max(0, min(100, self._sensor_sample[1] + self._config.sensor.humidity_offset))
+            return {
+                "backend": backend, "state": state,
+                "temperature_c": None if temperature is None else round(temperature, 2),
+                "humidity_percent": None if humidity is None else round(humidity, 2),
+                "age_seconds": None if age is None else round(age, 1),
+                "error": self._sensor_error,
+            }
+
+    def tick(self) -> None:
+        """One render step; exposed for deterministic host tests without threads."""
+        now = self._monotonic()
+        with self._lock:
+            config = self._config
+            scene = self._advance(now)
+            local_time = self._wall_clock().astimezone(ZoneInfo(config.display.timezone))
+            brightness = effective_brightness(config.display, local_time)
+            sensor = self.sensor_status(now)
+            elapsed = self._elapsed(now)
+            if self._test_pattern and now >= self._test_until:
+                self._test_pattern = None
+            pattern = self._test_pattern
+            previous = self._transition_from
+            transition_at = self._transition_started
+        size = (self._output.width, self._output.height)
+        if not config.display.power or brightness == 0:
+            frame = Image.new("RGB", size, "black")
+        elif pattern:
+            frame = render_test(size, pattern, self._active_panels.cols, self._active_panels.rows)
+            brightness = min(brightness, 20)
+        else:
+            frame = render_scene(scene, size, local_time, sensor, elapsed)
+            duration = config.display.transition_ms / 1000
+            if previous is not None and duration > 0:
+                progress = (now - transition_at) / duration
+                frame = transition_frame(previous, frame, progress, config.display.transition)
+        self._output.show(frame, brightness)
+        preview = frame if brightness == 100 else ImageEnhance.Brightness(frame).enhance(brightness / 100)
+        with self._lock:
+            self._last_raw, self._frame = frame, preview
+            self._frame_id += 1
+            self._brightness = brightness
+            self._output_error = None
+
+    def _render_loop(self) -> None:
+        while not self._stop.is_set():
+            before = self._monotonic()
+            try:
+                self.tick()
+            except Exception as exc:
+                with self._lock:
+                    first_failure = self._output_error is None
+                    self._output_error = str(exc)
+                if first_failure:
+                    LOG.exception("Display output failed; retrying once per second")
+                self._stop.wait(1)
+                continue
+            with self._lock:
+                interval = 1 / self._config.display.fps
+            self._stop.wait(max(0.001, interval - (self._monotonic() - before)))
+
+    def _poll_sensor(self) -> None:
+        sensor = None
+        try:
+            while not self._stop.is_set():
+                try:
+                    if sensor is None:
+                        factory = self._sensor_factory
+                        if factory is None:
+                            from .drivers import make_sensor
+                            factory = make_sensor
+                        sensor = factory(self._active_sensor)
+                    temperature, humidity = sensor.read()
+                    if not all(math.isfinite(v) for v in (temperature, humidity)):
+                        raise ValueError("Sensor returned a non-finite measurement")
+                    if not -60 <= temperature <= 150 or not 0 <= humidity <= 100:
+                        raise ValueError("Sensor returned an out-of-range measurement")
+                    with self._lock:
+                        self._sensor_sample = (temperature, humidity)
+                        self._sensor_at, self._sensor_error = self._monotonic(), None
+                except Exception as exc:
+                    with self._lock:
+                        changed = self._sensor_error != str(exc)
+                        self._sensor_error = str(exc)
+                    if changed:
+                        LOG.warning("Sensor read failed: %s", exc)
+                    if sensor is not None:
+                        try:
+                            sensor.close()
+                        except Exception:
+                            LOG.debug("Error closing failed sensor", exc_info=True)
+                        sensor = None
+                with self._lock:
+                    interval = self._config.sensor.poll_seconds
+                self._stop.wait(interval)
+        finally:
+            if sensor is not None:
+                sensor.close()
+
+    def preview_png(self) -> bytes:
+        now = self._monotonic()
+        with self._lock:
+            if self._png is not None and now - self._png_at < 0.45:
+                return self._png
+            frame = self._frame.copy()
+        buffer = io.BytesIO()
+        frame.save(buffer, format="PNG")
+        with self._lock:
+            self._png, self._png_at = buffer.getvalue(), now
+            return self._png
+
+    def status(self) -> dict:
+        now = self._monotonic()
+        with self._lock:
+            enabled = [scene for scene in self._config.scenes if scene.enabled]
+            index = next(i for i, scene in enumerate(enabled) if scene.id == self._scene_id)
+            scene = enabled[index]
+            warnings = []
+            if self._active_panels.backend == "simulator":
+                warnings.append("Simulator: no physical LED output")
+            if self._active_sensor.backend == "demo":
+                warnings.append("Sensor demonstration values are simulated")
+            if self.restart_required:
+                warnings.append("Saved hardware settings require a service restart")
+            testing = self._test_pattern is not None and now < self._test_until
+            if testing:
+                warnings.append("Panel test brightness is capped at 20%; test stops automatically")
+            elapsed = self._elapsed(now)
+            running = self._render_thread is not None and self._render_thread.is_alive() and not self._stop.is_set()
+            return {
+                "mode": self._active_panels.backend, "running": running,
+                "power": self._config.display.power, "paused": self._paused_at is not None,
+                "scene_id": scene.id, "scene_kind": scene.kind,
+                "scene_label": LABELS[scene.kind], "scene_index": index,
+                "scene_count": len(enabled), "elapsed_seconds": round(elapsed, 2),
+                "remaining_seconds": round(max(0, scene.duration - elapsed), 2),
+                "brightness": self._brightness, "width": self._output.width,
+                "height": self._output.height, "panel_cols": self._active_panels.cols,
+                "panel_rows": self._active_panels.rows,
+                "panel_columns": self._output.width // self._active_panels.cols,
+                "panel_rows_count": self._output.height // self._active_panels.rows,
+                "frame_id": self._frame_id, "uptime_seconds": round(max(0, now - self._started), 1),
+                "local_time": self._wall_clock().astimezone(ZoneInfo(self._config.display.timezone)).isoformat(),
+                "sensor": self.sensor_status(now), "restart_required": self.restart_required,
+                "output_error": self._output_error, "warnings": warnings,
+                "test_pattern": self._test_pattern if testing else None,
+                "test_remaining_seconds": round(max(0, self._test_until - now), 1) if testing else 0,
+            }

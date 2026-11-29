@@ -14,6 +14,7 @@ The firmware implements eight addressable lanes (WS2812 RGB or SK6812 RGBW), eig
 - [Hardware, playback, sync and UI polish — 2026-11-01](docs/qualification/2026-11-01-POLISH.md)
 - [Power accounting and editor continuity — 2026-11-01, second batch](docs/qualification/2026-11-01-POWER-CONTINUITY.md)
 - [Output recovery, cue admission and verified updates — 2026-11-01, third batch](docs/qualification/2026-11-01-RECOVERY-UPDATES.md)
+- [Raspberry Pi matrix controller — clock, temperature and local web controls](lumigrid-pi-display/README.md)
 
 ## Projects in this repository
 
@@ -21,7 +22,7 @@ The firmware implements eight addressable lanes (WS2812 RGB or SK6812 RGBW), eig
 | --- | --- |
 | `LumigridLedNode/` | ESP-IDF firmware, PlatformIO environments and hardware validation scripts |
 | `lumigrid-lander-main/` | Public site, docs reader, operator dashboard and embedded HTML source |
-| [`lumigrid-pi-display/`](lumigrid-pi-display/) | Raspberry Pi HUB75 display, temperature and clock rotation, and local web controls |
+| [`lumigrid-pi-display/`](lumigrid-pi-display/) | Raspberry Pi 4 matrix controller, scene playlist, sensor, simulator and local web controls |
 | `docs/` | Shared current guides and historical evidence |
 | `design/` | Shared visual tokens and component guidance |
 | `scripts/` | Cross-project checks and documentation synchronization |

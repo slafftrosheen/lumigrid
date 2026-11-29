@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "panels": {
+    "backend": "simulator",
+    "cols": 64,
+    "rows": 64,
+    "chain_length": 7,
+    "parallel": 2,
+    "mapping": "regular",
+    "pixel_mapper": "",
+    "gpio_slowdown": 2,
+    "multiplexing": 0,
+    "row_address_type": 0,
+    "pwm_bits": 7,
+    "pwm_lsb_nanoseconds": 130,
+    "rgb_sequence": "RGB",
+    "panel_type": "",
+    "disable_hardware_pulsing": false,
+    "show_refresh_rate": false,
+    "confirmed": false
+  },
+  "sensor": {
+    "backend": "disabled",
+    "i2c_bus": 1,
+    "address": 64,
+    "poll_seconds": 5.0,
+    "stale_seconds": 30.0,
+    "temperature_offset": 0.0,
+    "humidity_offset": 0.0
+  },
+  "display": {
+    "power": true,
+    "brightness": 25,
+    "timezone": "Europe/Riga",
+    "transition": "fade",
+    "transition_ms": 500,
+    "fps": 20,
+    "night": {
+      "enabled": false,
+      "start": "22:00",
+      "end": "07:00",
+      "brightness": 8
+    }
+  },
+  "scenes": [
+    {
+      "id": "clock",
+      "kind": "clock",
+      "enabled": true,
+      "duration": 8.0,
+      "color": "#00d4ff",
+      "text": "",
+      "font": "sans",
+      "show_seconds": false,
+      "format_24h": true,
+      "temperature_unit": "C",
+      "date_format": "%d.%m.%Y"
+    },
+    {
+      "id": "temperature",
+      "kind": "temperature",
+      "enabled": true,
+      "duration": 5.0,
+      "color": "#ff9500",
+      "text": "",
+      "font": "sans",
+      "show_seconds": false,
+      "format_24h": true,
+      "temperature_unit": "C",
+      "date_format": "%d.%m.%Y"
+    },
+    {
+      "id": "humidity",
+      "kind": "humidity",
+      "enabled": false,
+      "duration": 10.0,
+      "color": "#00d4ff",
+      "text": "",
+      "font": "sans",
+      "show_seconds": false,
+      "format_24h": true,
+      "temperature_unit": "C",
+      "date_format": "%d.%m.%Y"
+    },
+    {
+      "id": "date",
+      "kind": "date",
+      "enabled": false,
+      "duration": 10.0,
+      "color": "#f5f5f7",
+      "text": "",
+      "font": "sans",
+      "show_seconds": false,
+      "format_24h": true,
+      "temperature_unit": "C",
+      "date_format": "%d.%m.%Y"
+    }
+  ]
+}
