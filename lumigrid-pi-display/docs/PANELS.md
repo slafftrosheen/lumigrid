@@ -162,7 +162,7 @@ are not available as individual targets.
 | Checkerboard | Alternating 8 × 8 blocks and visible addressing artifacts |
 | Moving rows | A horizontal white line advancing through logical image rows |
 | Moving columns | A vertical white line advancing through logical image columns |
-| Automatic sequence | All eight patterns above, in that order |
+| Automatic sequence | Red → green → blue → white → orientation grid → checkerboard → rows → columns |
 
 An individual pattern lasts **1–30 seconds**. The automatic sequence lasts
 **8–30 seconds total**, with equal time for every stage; 16 seconds gives two
