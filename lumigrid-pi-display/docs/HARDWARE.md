@@ -27,10 +27,11 @@ sensor never falls back to demo data.
 
 ## Layout options
 
-LumiGrid Matrix 0.3 provides these arrangements through **Panel setup**. Choose
+LumiGrid Matrix 0.4 provides these arrangements through **Panel setup**. Choose
 the physical size of one panel, the actual cable arrangement and the adapter
 mapping, then validate the draft before applying it. See [PANELS.md](PANELS.md)
-for the complete UI workflow, custom placements and named driver options.
+for the complete UI workflow, visual panel placement, reusable profiles and
+named driver options.
 
 For the recorded 64 × 64 panels:
 
@@ -205,8 +206,18 @@ Open the dashboard, sign in, and use **Panel setup**:
    orientation. This does not save settings or enable LEDs.
 4. Select **HUB75**, confirm the checked hardware settings, and press
    **Save & apply**. The page reconnects after the display service restarts.
-5. Run the timed orientation and RGB tests, beginning with one panel at low
-   brightness. Expand to the complete wall once the smaller section is correct.
+5. Run the timed orientation and RGB tests or the automatic eight-pattern
+   sequence. Select one physical panel to isolate it while the others stay dark.
+   Begin with one panel at low brightness, then expand to the complete wall once
+   the smaller section is correct. Moving rows/columns follow logical image
+   coordinates; they do not measure electrical scan timing.
+
+For direct layouts or a single Remap, **Place your panels** provides a visual
+canvas with dragging, keyboard movement, rotation and panel exclusion. **Use
+this layout** validates and copies its placements into the setup draft. **Saved
+panel profiles** keeps up to 16 named geometry/driver setups; loading a profile
+preserves the selected output backend and requires fresh hardware confirmation.
+Neither operation changes the live output until the setup is saved and applied.
 
 The apply request is bound to the saved configuration revision. The root helper
 records the active hardware, restarts the fixed display service and checks its

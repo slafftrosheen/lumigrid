@@ -2,7 +2,8 @@
 
 ## Verified in the development environment
 
-The complete Python suite passes: **187 tests** for version **0.3.0**.
+The complete Python suite passes: **245 tests** for version **0.4.0**, including
+58 additional commissioning, profile-storage/API and apply-recovery tests.
 
 ```bash
 cd lumigrid-pi-display
@@ -19,10 +20,12 @@ python3 -m lumigrid_matrix --config config/defaults.json --check-config
 | Configuration and persistence | 25 | Strict types, complete driver bounds, topology, I²C/E-pin conflicts, corrupt-file preservation, atomic replacement, racing revision writes, safe preview-only confirmation bypass, backward-compatible defaults and symlink/hardlink/special-file rejection |
 | Mapper geometry | 13 | All six mapper types and composed pipelines, Remap placement/count/overlap/orientation, native multiplex dimensions, U/V/Stack topology, resource bounds and explicitly approximate split-panel outlines |
 | Runtime and rendering | 21 | Rotation, pause/live clock, night boundaries, blackout, diagnostics, pending geometry, sensor staleness, Unicode/multiline text, transitions, PNG frames, blocked-output responsiveness and heartbeat recovery |
+| Commissioning runtime and API | 24 | All eight sequence stages, exact physical-panel targets, rotated-panel PNG isolation, discarded/approximate target rejection, logical row/column movement, 20% cap, blackout/night cap, retained pause state, absolute expiry/cancel, active versus saved geometry, blocked-output responsiveness and sanitized nonfinite-input errors |
 | API and CLI | 23 | Authentication, rejected cross-origin writes, validation, HTTP 409 conflicts, failed writes, bounded streamed bodies, PNG content, root refusal, root startup without root-owned locks, verified UID/GID drop, read-only checks and unhealthy-renderer readiness |
 | Panel API and test rendering | 11 | Catalog completeness, authenticated draft validation/PNG, one/two-panel layouts, normalized older configs, unconfirmed preview versus saved hardware, separate active/saved state, bounded apply authority, orientation corners and gaps |
 | Native/sensor adapter contracts | 20 | Injected identity and GPIO objects, full native-option forwarding, luminance before canvas creation, required patched binding, failed privilege drop, frame dimensions, VSync, brightness zero, duplicate-frame suppression, retry after failed swap, CRC/type failures and sensor reconnect |
-| Managed hardware apply | 20 | Checkpoint seeding, exclusive queues, revision checks, successful/no-op/recovery restarts, rollback preserving scenes/display/calibration, shared file locks, interrupted jobs, newer edit/request preservation, native availability, file protections and redirect/proxy rejection |
+| Managed hardware apply | 29 | Checkpoint seeding, exclusive queues, revision checks, successful/no-op/recovery restarts, rollback preserving scenes/display/calibration, healthy checkpoint adoption, per-job rollback snapshots, interruption after checkpoint advancement or config restoration, missing/corrupt evidence, shared file locks, newer edit/request preservation, native availability, file protections and redirect/proxy rejection |
+| Panel profile storage and API | 25 | Separate atomic storage, strict models/normalization, full CRUD, stable IDs, casefold unique names, 16-profile cap, racing/stale revisions, invalid-file preservation, symlink/hardlink/special-file rejection, auth/origin/JSON boundaries, safe numeric errors and profile failures independent of display readiness |
 | Installer and service contracts | 7 | Fixed service authority, root initialization/drop boundary, helper independence, bounded lifetime, argument/syntax validation, actual extracted Bash rollback functions on temporary files, restored units/caps/checkpoints and preserving active or queued jobs |
 | Legacy migration | 8 | Preference/argument conversion, unknown fields, account overrides, non-execution of argument strings, source preservation, exclusive output and source-size bounds |
 | Hotspot provisioning | 24 | Injected NetworkManager/radio responses; credential persistence, private-file protections, capability/country/subnet checks, deferred preparation, real-mode contract checks, rollback, complete disable, idempotency and bounded late-device readiness |
@@ -35,13 +38,48 @@ warning; it does not fail the tests. This environment is not the target Pi.
 
 A Python wheel was built with `pip wheel --no-deps --no-build-isolation .`.
 Inspection confirms the package includes the Python application, migration,
-hotspot, network, geometry, driver catalog and managed-apply modules, plus all
+hotspot, network, geometry, driver catalog, panel profiles and managed-apply modules, plus all
 local dashboard assets. A real local Uvicorn process
 started successfully; readiness, authenticated configuration/status and rendered
 PNG requests were exercised.
 
-The real dashboard JavaScript was also exercised against the running API using
-a temporary jsdom harness. These flows passed:
+## Browser checks for version 0.4
+
+The shipped dashboard was exercised against an isolated local simulator using
+real headless **Chromium 158.0.8127.0**. Eleven integration groups and three
+focused checks passed, including:
+
+- Keyboard selection/movement/rotation with retained focus, mouse dragging and
+  touch dragging with grid snapping.
+- Editor changes leaving the draft mapper, saved settings and active output
+  untouched until **Use this layout**; server validation of the resulting draft.
+- Overlap, canvas-fit, integer/blank-value, pixel-budget and all-hidden errors;
+  reset and stale-editor handling without discarding work silently.
+- Rectangular quarter-turn geometry and exact pure-Remap `n/e/s/w/x` round-trip;
+  mirrored multi-stage pipelines retained with an explicit editor limitation.
+- Profile creation, load, update/rename and deletion; text treated as text;
+  backend/display-draft preservation and cleared hardware confirmation on load.
+- A second profile writer producing HTTP 409, with the first tab's draft, name
+  and notes retained through refresh and retry.
+- Selected-panel automatic sequences, advancing stage/progress display,
+  automatic completion and manual stop; approximate active layouts offering
+  only whole-display targeting.
+- A 390-pixel-wide mobile viewport with actual emulated touch input and no
+  horizontal page overflow. Desktop and 390 × 844 mobile screenshots were
+  inspected; no browser JavaScript errors were recorded.
+
+Browser inspection exposed inherited icon stroke styling on the editor's SVG
+text and edges. That is corrected and verified. Pending placement validation
+also locks general configuration editing to prevent an apply request racing the
+draft copy. These checks use a simulator and an emulated mobile viewport, not a
+physical phone joined to the Pi hotspot. They are not a formal accessibility
+conformance assessment.
+
+## Retained checks from version 0.3
+
+The previous release's real dashboard JavaScript was exercised against its
+running API using a temporary jsdom harness. The following flows passed then;
+they are historical evidence, not a claim that this harness was rerun for 0.4:
 
 - Rejected key, successful login, connected state and the 7 × 2 preview grid.
 - Pause, next scene, brightness save and persistent settings.
@@ -77,7 +115,7 @@ unavailable/busy HTTP 409 is distinguished from a configuration revision conflic
 These are simulated
 service outcomes, not a running systemd restart test.
 
-For independent geometry verification, the exact pinned upstream
+For independent geometry verification in that release, the exact pinned upstream
 `pixel-mapper.cc` and `multiplex-mappers.cc` were compiled into a temporary
 **no-GPIO C++ oracle**. All 23 representative pipelines, 320000 individual pixel
 placements, panel bounds/orientation metadata and 25 multiplex base dimensions
@@ -98,10 +136,8 @@ URLs or verify browser layout; API tests separately decode the returned PNG.
 
 ## Not verified here
 
-- Real Chromium layout, screenshots, mobile overflow and browser CSP behavior.
-  The environment's Chromium wrapper has no executable behind it, and the
-  Playwright browser download was denied. DOM execution is not a substitute
-  for those visual checks.
+- Other browser engines, a physical phone on the hotspot, or a formal
+  accessibility conformance audit.
 - Installation through apt/systemd on Raspberry Pi OS Trixie ARM64, or real
   managed restart/rollback and power-loss recovery on that Pi.
 - Actual hotspot broadcasting, WPA2 association, DHCP leases, offline phone UI

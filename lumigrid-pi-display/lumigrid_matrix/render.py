@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from functools import lru_cache
+import math
 from pathlib import Path
 from typing import Any
 
@@ -144,15 +145,78 @@ def transition_frame(previous: Image.Image, current: Image.Image,
     raise ValueError(f"Unknown transition: {effect}")
 
 
-def render_test(size: tuple[int, int], pattern: str, cols: int, rows: int, *, layout: dict | None = None) -> Image.Image:
-    if pattern in ("red", "green", "blue", "white"):
-        color = {"red": "#ff0000", "green": "#00ff00", "blue": "#0000ff", "white": "#ffffff"}[pattern]
-        return Image.new("RGB", size, color)
-    if pattern != "grid":
+TEST_SEQUENCE = ("red", "green", "blue", "white", "grid", "checkerboard", "rows", "columns")
+TEST_PATTERNS = frozenset((*TEST_SEQUENCE, "sequence"))
+
+
+def resolve_test_panel(layout: dict | None, panel: dict | None) -> dict | None:
+    """Resolve a physical panel only when its visible footprint is exact.
+
+    A split panel's bounding rectangle can cover another panel's pixels. Never
+    present drawing into that rectangle as an isolated physical-panel test.
+    """
+    if panel is None:
+        return None
+    if (not isinstance(panel, dict) or set(panel) != {"chain", "index"}
+            or any(type(value) is not int or value < 0 for value in panel.values())):
+        raise ValueError("Choose a panel using non-negative chain and index integers")
+    if layout is None:
+        raise ValueError("An active panel layout is required for a targeted test")
+    if layout.get("approximate"):
+        raise ValueError("This mapping has approximate panel bounds; use a whole-display test")
+    selected = next((tile for tile in layout["panels"]
+                     if tile["chain"] == panel["chain"] and tile["index"] == panel["index"]), None)
+    if selected is None:
+        raise ValueError("Choose a panel in the active display layout")
+    if selected.get("discarded"):
+        raise ValueError("The selected panel is discarded by the active mapper")
+    if selected.get("approximate"):
+        raise ValueError("The selected panel has approximate bounds; use a whole-display test")
+    x, y, width, height = (selected[key] for key in ("x", "y", "width", "height"))
+    if width < 1 or height < 1 or x < 0 or y < 0 or x + width > layout["width"] or y + height > layout["height"]:
+        raise ValueError("The selected panel does not fit the active canvas")
+    return selected
+
+
+def render_test(size: tuple[int, int], pattern: str, cols: int, rows: int, *,
+                layout: dict | None = None, panel: dict | None = None,
+                progress: float = 0.0) -> Image.Image:
+    """Render an active diagnostic stage, with all non-target pixels black.
+
+    Sweeps use logical canvas rows/columns, not physical multiplex scan order.
+    ``progress`` is the fractional position within this stage, not its sequence.
+    """
+    if not isinstance(pattern, str) or pattern not in TEST_SEQUENCE:
         raise ValueError("Unknown test pattern")
+    if not isinstance(progress, (int, float)) or isinstance(progress, bool) or not math.isfinite(progress):
+        raise ValueError("Diagnostic progress must be finite")
+    progress = max(0.0, min(1.0, progress))
+    selected = resolve_test_panel(layout, panel)
+    x, y, width, height = ((selected[key] for key in ("x", "y", "width", "height"))
+                            if selected is not None else (0, 0, *size))
+    right, bottom = x + width - 1, y + height - 1
     result = Image.new("RGB", size, "black")
     draw = ImageDraw.Draw(result)
-    tiles = layout["panels"] if layout is not None else [
+    if pattern in ("red", "green", "blue", "white"):
+        color = {"red": "#ff0000", "green": "#00ff00", "blue": "#0000ff", "white": "#ffffff"}[pattern]
+        draw.rectangle((x, y, right, bottom), fill=color)
+        return result
+    if pattern == "checkerboard":
+        for tile_y in range(0, height, 8):
+            for tile_x in range(0, width, 8):
+                if ((tile_x // 8) + (tile_y // 8)) % 2 == 0:
+                    draw.rectangle((x + tile_x, y + tile_y, min(right, x + tile_x + 7), min(bottom, y + tile_y + 7)),
+                                   fill="#ffffff")
+        return result
+    if pattern == "rows":
+        row = y + min(height - 1, int(progress * height))
+        draw.line((x, row, right, row), fill="#ffffff")
+        return result
+    if pattern == "columns":
+        column = x + min(width - 1, int(progress * width))
+        draw.line((column, y, column, bottom), fill="#ffffff")
+        return result
+    tiles = ([selected] if selected is not None else layout["panels"]) if layout is not None else [
         {"x": x, "y": y, "width": cols, "height": rows,
          "label": str((y // rows) * (size[0] // cols) + x // cols + 1)}
         for y in range(0, size[1], rows) for x in range(0, size[0], cols)
@@ -178,4 +242,12 @@ def render_test(size: tuple[int, int], pattern: str, cols: int, rows: int, *, la
             marker_x = x + (max(1, width - 3) if corner[0] else 1)
             marker_y = y + (max(1, height - 3) if corner[1] else 1)
             draw.rectangle((marker_x, marker_y, marker_x + 1, marker_y + 1), fill="#00ff00")
+    if selected is not None:
+        # Tiny tiles can have a one-pixel font/marker overhang. Mask after
+        # drawing too, so even that cannot illuminate a neighbouring panel.
+        isolated = Image.new("RGB", size, "black")
+        isolated.paste(result.crop((selected["x"], selected["y"],
+                                    selected["x"] + selected["width"], selected["y"] + selected["height"])),
+                       (selected["x"], selected["y"]))
+        return isolated
     return result

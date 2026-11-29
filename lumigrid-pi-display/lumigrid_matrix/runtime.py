@@ -16,7 +16,7 @@ from PIL import Image, ImageEnhance
 
 from .config import AppConfig
 from .geometry import panel_layout
-from .render import LABELS, render_scene, render_test, transition_frame
+from .render import LABELS, TEST_PATTERNS, TEST_SEQUENCE, render_scene, render_test, resolve_test_panel, transition_frame
 
 LOG = logging.getLogger(__name__)
 SENSOR_CONNECTION_FIELDS = ("backend", "i2c_bus", "address")
@@ -58,6 +58,8 @@ class MatrixRuntime:
         self._transition_from: Image.Image | None = None
         self._transition_started = self._started
         self._test_pattern: str | None = None
+        self._test_target: dict | None = None
+        self._test_started = 0.0
         self._test_until = 0.0
         self._last_raw = Image.new("RGB", (output.width, output.height), "black")
         self._frame = self._last_raw.copy()
@@ -141,8 +143,11 @@ class MatrixRuntime:
             self._paused_at = now
 
     def control(self, action: str, *, scene_id: str | None = None,
-                pattern: str | None = None, seconds: float = 10) -> dict:
+                pattern: str | None = None, seconds: float = 10,
+                panel: dict | None = None) -> dict:
         with self._lock:
+            if panel is not None and action != "test":
+                raise ValueError("A panel target is only used for a panel test")
             now = self._monotonic()
             enabled = [scene for scene in self._config.scenes if scene.enabled]
             if action == "pause":
@@ -160,17 +165,50 @@ class MatrixRuntime:
                     raise ValueError("Choose an enabled scene to show")
                 self._select(scene_id, now)
             elif action == "test":
-                if pattern not in {"grid", "red", "green", "blue", "white"}:
-                    raise ValueError("Choose grid, red, green, blue or white")
-                if not math.isfinite(seconds) or not 1 <= seconds <= 30:
+                if not isinstance(pattern, str) or pattern not in TEST_PATTERNS:
+                    raise ValueError("Choose grid, red, green, blue, white, checkerboard, rows, columns or sequence")
+                if (not isinstance(seconds, (int, float)) or isinstance(seconds, bool)
+                        or not math.isfinite(seconds) or not 1 <= seconds <= 30):
                     raise ValueError("A panel test must last 1–30 seconds")
+                if pattern == "sequence" and seconds < len(TEST_SEQUENCE):
+                    raise ValueError("The full diagnostic sequence must last 8–30 seconds")
+                resolve_test_panel(self._active_layout, panel)
+                self._test_target = None if panel is None else dict(panel)
+                self._test_started = now
                 self._test_pattern, self._test_until = pattern, now + seconds
             elif action == "stop_test":
-                self._test_pattern = None
+                self._finish_test()
             else:
                 raise ValueError("Unknown control action")
             self._png_at = -math.inf
         return self.status()
+
+    def _finish_test(self) -> None:
+        was_testing = self._test_pattern is not None
+        self._test_pattern = None
+        self._test_target = None
+        # The last raw frame may belong to the diagnostic. Do not fade it into
+        # the playlist after expiry/cancellation, even when scenes advanced.
+        if was_testing:
+            self._transition_from = None
+
+    def _diagnostic(self, now: float) -> dict | None:
+        if self._closed or self._stop.is_set() or self._test_pattern is None or now >= self._test_until:
+            return None
+        duration = self._test_until - self._test_started
+        elapsed = max(0.0, now - self._test_started)
+        steps = TEST_SEQUENCE if self._test_pattern == "sequence" else (self._test_pattern,)
+        dwell = duration / len(steps)
+        index = min(len(steps) - 1, int(elapsed / dwell))
+        return {
+            "pattern": self._test_pattern, "current_pattern": steps[index],
+            "target": None if self._test_target is None else dict(self._test_target),
+            "duration_seconds": round(duration, 3), "elapsed_seconds": round(elapsed, 3),
+            "remaining_seconds": round(max(0.0, self._test_until - now), 3),
+            "step_index": index, "step_count": len(steps),
+            "step_remaining_seconds": round(max(0.0, (index + 1) * dwell - elapsed), 3),
+            "brightness_cap": 20,
+        }
 
     def _advance(self, now: float):
         enabled = [scene for scene in self._config.scenes if scene.enabled]
@@ -239,16 +277,20 @@ class MatrixRuntime:
             sensor = self.sensor_status(now)
             elapsed = self._elapsed(now)
             if self._test_pattern and now >= self._test_until:
-                self._test_pattern = None
-            pattern = self._test_pattern
+                self._finish_test()
+            diagnostic = self._diagnostic(now)
+            diagnostic_progress = 0.0
+            if diagnostic:
+                dwell = (self._test_until - self._test_started) / diagnostic["step_count"]
+                diagnostic_progress = ((now - self._test_started) / dwell) - diagnostic["step_index"]
             previous = self._transition_from
             transition_at = self._transition_started
         size = (self._output.width, self._output.height)
         if not config.display.power or brightness == 0:
             frame = Image.new("RGB", size, "black")
-        elif pattern:
-            frame = render_test(size, pattern, self._active_panels.cols, self._active_panels.rows,
-                                layout=self._active_layout)
+        elif diagnostic:
+            frame = render_test(size, diagnostic["current_pattern"], self._active_panels.cols, self._active_panels.rows,
+                                layout=self._active_layout, panel=diagnostic["target"], progress=diagnostic_progress)
             brightness = min(brightness, 20)
         else:
             frame = render_scene(scene, size, local_time, sensor, elapsed)
@@ -345,7 +387,8 @@ class MatrixRuntime:
                 warnings.append("Sensor demonstration values are simulated")
             if self.restart_required:
                 warnings.append("Saved hardware settings require a service restart")
-            testing = self._test_pattern is not None and now < self._test_until
+            diagnostic = self._diagnostic(now)
+            testing = diagnostic is not None
             if testing:
                 warnings.append("Panel test brightness is capped at 20%; test stops automatically")
             elapsed = self._elapsed(now)
@@ -397,4 +440,5 @@ class MatrixRuntime:
                 },
                 "test_pattern": self._test_pattern if testing else None,
                 "test_remaining_seconds": round(max(0, self._test_until - now), 1) if testing else 0,
+                "diagnostic": diagnostic,
             }

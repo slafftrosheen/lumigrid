@@ -185,6 +185,71 @@ class PanelApplyTests(unittest.TestCase):
         self.assertEqual(self.state()["state"], "applied")
         self.assertTrue(self.healthy)
 
+    def test_checkpoint_match_requires_active_hardware_match_before_skipping_restart(self):
+        different = self.initial.model_dump(mode="json")
+        different["panels"].update(chain_length=2, parallel=1)
+        self.active = _hardware(AppConfig.model_validate(different))
+        first_snapshot = True
+        def transient_state_failure(endpoint):
+            nonlocal first_snapshot
+            if endpoint == "/api/panels/state" and first_snapshot:
+                first_snapshot = False
+                raise OSError("Transient state request failure")
+            return self.fetch(endpoint)
+        self.worker.fetcher = transient_state_failure
+        self.queue()
+        self.worker.process()
+        self.assertEqual(self.operations, ["reset-failed", "restart"])
+        self.assertEqual(self.active, _hardware(self.initial))
+        self.assertEqual(self.state()["state"], "applied")
+
+    def test_unhealthy_but_reachable_state_cannot_replace_last_good_hardware(self):
+        bad = self.initial.model_dump(mode="json")
+        bad["panels"].update(chain_length=2, parallel=1)
+        self.active = _hardware(AppConfig.model_validate(bad))
+        self.healthy = False
+        # Real hardware state remains readable when the renderer is in error.
+        self.worker.fetcher = lambda endpoint: {"ok": self.healthy} if endpoint == "/healthz" else {"active": deepcopy(self.active)}
+        _, revision = self.save_target()
+        self.queue(revision)
+        self.restart_outcomes = [False, True]
+        self.worker.process()
+        self.assertEqual(self.state()["state"], "rolled_back")
+        self.assertEqual(self.store.load().panels, self.initial.panels)
+        self.assertEqual(json.loads(self.paths.checkpoint.read_text()), _hardware(self.initial))
+        self.assertEqual(self.state()["rollback_hardware"], _hardware(self.initial))
+
+    def test_health_failure_during_active_snapshot_preserves_the_verified_checkpoint(self):
+        bad = self.initial.model_dump(mode="json")
+        bad["panels"].update(chain_length=2, parallel=1)
+        self.active = _hardware(AppConfig.model_validate(bad))
+        first_snapshot = True
+        def reachable_fetch(endpoint):
+            nonlocal first_snapshot
+            if endpoint == "/healthz":
+                return {"ok": self.healthy}
+            if first_snapshot:
+                first_snapshot = False
+                self.healthy = False
+            return {"active": deepcopy(self.active)}
+        self.worker.fetcher = reachable_fetch
+        _, revision = self.save_target()
+        self.queue(revision)
+        self.restart_outcomes = [False, True]
+        self.worker.process()
+        self.assertEqual(self.state()["state"], "rolled_back")
+        self.assertEqual(self.store.load().panels, self.initial.panels)
+        self.assertEqual(self.state()["rollback_hardware"], _hardware(self.initial))
+
+    def test_wait_does_not_report_success_when_health_fails_during_state_read(self):
+        def failing_snapshot(endpoint):
+            if endpoint == "/healthz":
+                return {"ok": self.healthy}
+            self.healthy = False
+            return {"active": deepcopy(self.active)}
+        self.worker.fetcher = failing_snapshot
+        self.assertFalse(self.worker._wait_healthy(self.active))
+
     def test_failed_new_hardware_rolls_back_without_losing_display_scenes_or_calibration(self):
         target, revision = self.save_target(display=True)
         self.restart_outcomes = [False, True]
@@ -291,6 +356,97 @@ class PanelApplyTests(unittest.TestCase):
         self.assertFalse(self.paths.request.exists())
         self.assertEqual(self.state()["state"], "rolled_back")
         self.assertEqual(self.operations, [])
+
+    def test_crash_after_successful_checkpoint_advance_still_recovers_actual_previous_hardware(self):
+        target, revision = self.save_target(display=True)
+        self.queue(revision)
+        expected = _hardware(target)
+        def crash_after_write(path, document, *args, **kwargs):
+            _write(path, document, *args, **kwargs)
+            if path == self.paths.checkpoint and document == expected:
+                raise KeyboardInterrupt("Simulated power loss after checkpoint advancement")
+        with patch("lumigrid_matrix.panel_apply._write", side_effect=crash_after_write):
+            with self.assertRaises(KeyboardInterrupt):
+                self.worker.process()
+        self.assertEqual(self.state()["state"], "applying")
+        self.assertEqual(json.loads(self.paths.checkpoint.read_text()), expected)
+        self.assertEqual(self.state()["rollback_hardware"], _hardware(self.initial))
+        with patch("lumigrid_matrix.panel_apply._worker_alive", return_value=False):
+            self.worker.recover()
+        restored = self.store.load()
+        self.assertEqual(self.state()["state"], "rolled_back")
+        self.assertEqual(restored.panels, self.initial.panels)
+        self.assertEqual(restored.display, target.display)
+        self.assertEqual(json.loads(self.paths.checkpoint.read_text()), _hardware(self.initial))
+
+    def test_invalid_per_job_rollback_never_uses_an_advanced_shared_checkpoint(self):
+        target, revision = self.save_target()
+        job = self.queue(revision)
+        self.interrupted(job)
+        state = self.state()
+        state["rollback_hardware"] = {"panels": "corrupt"}
+        _write(self.paths.status, state, os.geteuid(), self.account.pw_gid)
+        _write(self.paths.checkpoint, _hardware(target), os.geteuid(), self.account.pw_gid)
+        with patch("lumigrid_matrix.panel_apply._worker_alive", return_value=False):
+            self.worker.recover()
+        self.assertEqual(self.state()["state"], "failed")
+        self.assertIn("no valid previous hardware snapshot", self.state()["message"])
+        self.assertEqual(self.store.snapshot(), (target, revision))
+        self.assertFalse(self.paths.request.exists())
+
+    def test_recovery_interrupted_after_config_restore_can_finish_without_losing_new_preferences(self):
+        target, revision = self.save_target()
+        job = self.queue(revision)
+        self.interrupted(job)
+        state = self.state()
+        state["rollback_hardware"] = _hardware(self.initial)
+        _write(self.paths.status, state, os.geteuid(), self.account.pw_gid)
+        _write(self.paths.checkpoint, _hardware(target), os.geteuid(), self.account.pw_gid)
+        def crash_after_config_restore(path, document, *args, **kwargs):
+            _write(path, document, *args, **kwargs)
+            if path == self.paths.config:
+                raise KeyboardInterrupt("Simulated power loss after restoring config")
+        with patch("lumigrid_matrix.panel_apply._worker_alive", return_value=False):
+            with patch("lumigrid_matrix.panel_apply._write", side_effect=crash_after_config_restore):
+                with self.assertRaises(KeyboardInterrupt):
+                    self.worker.recover()
+        self.assertEqual(self.state()["state"], "applying")
+        self.assertEqual(self.store.load().panels, self.initial.panels)
+        self.assertEqual(json.loads(self.paths.checkpoint.read_text()), _hardware(target))
+        newest, newest_revision = self.save_target(hardware=False, display=True)
+        with patch("lumigrid_matrix.panel_apply._worker_alive", return_value=False):
+            self.worker.recover()
+        self.assertEqual(self.store.snapshot(), (newest, newest_revision))
+        self.assertEqual(self.state()["state"], "rolled_back")
+        self.assertEqual(self.state()["resulting_revision"], newest_revision)
+        self.assertEqual(json.loads(self.paths.checkpoint.read_text()), _hardware(self.initial))
+        self.assertFalse(self.paths.request.exists())
+
+    def test_legacy_interrupted_job_without_checkpoint_reports_preserved_settings(self):
+        target, revision = self.save_target()
+        job = self.queue(revision)
+        self.interrupted(job)
+        self.paths.checkpoint.unlink()
+        with patch("lumigrid_matrix.panel_apply._worker_alive", return_value=False):
+            self.worker.recover()
+        self.assertEqual(self.state()["state"], "failed")
+        self.assertIn("Saved settings were preserved", self.state()["message"])
+        self.assertEqual(self.store.snapshot(), (target, revision))
+        self.assertFalse(self.paths.request.exists())
+
+    def test_private_rollback_snapshot_remains_within_status_bound_and_is_not_exposed(self):
+        _, revision = self.save_target()
+        self.queue(revision)
+        self.worker.process()
+        state = self.state()
+        # The mapper grammar permits ASCII text only. Use the full schema text
+        # limit to check serialized size independently of a particular layout.
+        state["rollback_hardware"]["panels"]["pixel_mapper"] = "R" * 8192
+        self.worker._state(state)
+        self.assertLessEqual(self.paths.status.stat().st_size, 16384)
+        status = self.coordinator.status()
+        self.assertEqual(status["state"], "applied")
+        self.assertNotIn("rollback_hardware", status)
 
     def test_recovery_leaves_a_live_worker_and_its_config_alone(self):
         _, revision = self.save_target()

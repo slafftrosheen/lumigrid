@@ -356,20 +356,29 @@ class PanelApplyWorker:
         if enabled:
             # Seed a verified fallback before the first UI job can be queued.
             # It must survive a power loss before that job begins processing.
-            if not self.fetcher("/healthz").get("ok"):
-                raise ApplyError("Start a healthy display service before enabling managed panel apply")
-            good = _validated_hardware(self.fetcher("/api/panels/state")["active"])
+            good = self._healthy_active()
             _write(self.paths.checkpoint, good, self.owner_uid, self.account.pw_gid)
         _write(self.paths.capabilities, {"schema_version": 1, "apply_available": enabled,
                                        "native_available": native, "board_supported": board},
                self.owner_uid, self.account.pw_gid)
 
+    def _healthy_active(self):
+        # The hardware-state endpoint remains available when rendering fails.
+        # Only an explicitly healthy renderer can replace the known fallback.
+        # Check again after the snapshot so a failure during the read cannot
+        # promote those settings to last-good hardware.
+        if self.fetcher("/healthz").get("ok") is not True:
+            raise ApplyError("The display must be healthy before its hardware can become a recovery checkpoint")
+        active = _validated_hardware(self.fetcher("/api/panels/state")["active"])
+        if self.fetcher("/healthz").get("ok") is not True:
+            raise ApplyError("The display became unhealthy while its hardware checkpoint was being read")
+        return active
+
     def _wait_healthy(self, expected):
         until = self.monotonic() + 20
         while self.monotonic() < until:
             try:
-                if self.fetcher("/healthz").get("ok") and _validated_hardware(
-                        self.fetcher("/api/panels/state")["active"]) == expected:
+                if self._healthy_active() == expected:
                     return True
             except (OSError, ValueError, KeyError, TypeError, AttributeError, ApplyError, URLError):
                 pass
@@ -397,12 +406,17 @@ class PanelApplyWorker:
         finally:
             os.close(fd)
 
-    def _restore(self, good, expected_revision):
+    def _restore(self, good, expected_revision, *, accept_restored=False):
         # Respect a newer manual disk edit; ordinary API saves are locked out
         # while a job is in progress. Preserve scene/display edits on rollback.
         with self._config_locked():
             config, revision = self._saved()
             if revision != expected_revision:
+                if accept_restored and _hardware(config) == good:
+                    # Recovery itself may have changed the revision before a
+                    # second interruption. Keep any newer non-hardware edits
+                    # intact while completing the checkpoint/status writes.
+                    return revision
                 raise ApplyError("Settings changed during apply; newer settings were preserved")
             data = config.model_dump(mode="json")
             data["panels"] = good["panels"]
@@ -446,19 +460,24 @@ class PanelApplyWorker:
                 if config.panels.backend == "hub75" and not all(self.native_capabilities()):
                     raise ApplyError("Compatible native HUB75 support is not installed for this Pi")
                 try:
-                    good = _validated_hardware(self.fetcher("/api/panels/state")["active"])
-                except (OSError, ValueError, KeyError, ApplyError, URLError):
+                    good = self._healthy_active()
+                except (OSError, ValueError, KeyError, TypeError, AttributeError, ApplyError, URLError):
                     good = _validated_hardware(json.loads(_read(self.paths.checkpoint, owner=self.owner_uid)))
                 _write(self.paths.checkpoint, good, self.owner_uid, self.account.pw_gid)
                 if self._saved()[1] != revision:
                     raise ApplyError("Saved settings changed before restart; reload and try again")
+                # This transaction's rollback evidence must remain immutable
+                # even after a successful restart advances the shared checkpoint.
+                # A crash between that advance and terminal-status publication
+                # must still restore the actual previous settings.
+                state["rollback_hardware"] = good
                 self._state(state)
                 self._remove_request(job_id=job["job_id"], identity=request_identity)
                 already_healthy = False
                 if good == expected:
                     try:
-                        already_healthy = self.fetcher("/healthz").get("ok") is True
-                    except (OSError, ValueError, TypeError, AttributeError, ApplyError, URLError):
+                        already_healthy = self._healthy_active() == expected
+                    except (OSError, ValueError, KeyError, TypeError, AttributeError, ApplyError, URLError):
                         pass
                 if already_healthy:
                     state.update(state="applied", message="These hardware settings are already active.",
@@ -508,13 +527,29 @@ class PanelApplyWorker:
         if _worker_alive(state):
             return
         with self.locked():
-            good = _validated_hardware(json.loads(_read(self.paths.checkpoint, owner=self.owner_uid)))
             try:
-                restored_revision = self._restore(good, state["revision"])
-                state.update(state="rolled_back", resulting_revision=restored_revision,
-                             message="An interrupted apply was recovered. Previous hardware settings were restored before startup.")
+                if "rollback_hardware" in state:
+                    # Never substitute a possibly advanced checkpoint for a
+                    # corrupt per-job snapshot. Legacy jobs lack this field.
+                    good = _validated_hardware(state["rollback_hardware"])
+                else:
+                    good = _validated_hardware(json.loads(_read(self.paths.checkpoint, owner=self.owner_uid)))
+            except (OSError, ValueError, TypeError, ApplyError):
+                state.update(state="failed", finished_at=_stamp(),
+                             message="Interrupted apply recovery has no valid previous hardware snapshot. Saved settings were preserved.")
+                self._remove_request(job_id=state.get("job_id"))
+                self._state(state)
+                return
+            try:
+                restored_revision = self._restore(good, state["revision"], accept_restored=True)
             except ApplyError:
                 state.update(state="failed", message="An interrupted apply was found. Newer settings were preserved.")
+            else:
+                # A crash can leave the shared checkpoint at the new target.
+                # Keep future fallback aligned with the hardware just restored.
+                _write(self.paths.checkpoint, good, self.owner_uid, self.account.pw_gid)
+                state.update(state="rolled_back", resulting_revision=restored_revision,
+                             message="An interrupted apply was recovered. Previous hardware settings were restored before startup.")
             self._remove_request(job_id=state.get("job_id"))
             state["finished_at"] = _stamp()
             self._state(state)

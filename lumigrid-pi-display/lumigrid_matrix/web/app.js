@@ -24,6 +24,8 @@
     panelPreviewBusy: false, panelPreviewUrl: null, panelPreviewSignature: '', draftLayoutKey: null,
     panelApplyBusy: false, panelApplyPhase: '', panelApplyExpectedJob: null, panelApplyPreviousJob: null,
     panelApplyRevision: null, panelApplyStarted: 0, panelApplyError: '', panelAttemptedConfig: null,
+    panelProfiles: null, panelProfilesBusy: false, panelProfilesError: '', panelProfilesConflict: false,
+    placement: null, placementBusy: false, placementDrag: null, placementMessage: '', diagnosticTargetKey: null,
   };
   try { state.token = sessionStorage.getItem(tokenStorageKey) || ''; } catch (_) { /* Session storage may be disabled. */ }
 
@@ -342,6 +344,7 @@
     }
     if (connected && !wasConnected) {
       loadPanelOptions();
+      loadPanelProfiles();
       clearTimeout(state.panelStateTimer);
       state.panelStateTimer = setTimeout(pollPanelState, 0);
       queuePanelValidation(0);
@@ -812,6 +815,418 @@
       }
     } finally { state.saving = false; renderPanelReview(); updateAvailability(); }
   }
+  function diagnosticName(pattern) {
+    return { grid: 'Orientation grid', sequence: 'Automatic sequence', red: 'Red', green: 'Green', blue: 'Blue', white: 'White', checkerboard: 'Checkerboard', rows: 'Moving rows', columns: 'Moving columns' }[pattern] || 'Panel';
+  }
+
+  function updateDiagnosticPattern() {
+    const pattern = $('testPattern').value;
+    $('testSeconds').min = pattern === 'sequence' ? '8' : '1';
+    if (pattern === 'sequence' && Number($('testSeconds').value) < 8) $('testSeconds').value = '16';
+    setText('testPatternHelp', {
+      grid: 'Check chain numbers, panel numbers and orientation.',
+      sequence: 'Runs red, green, blue, white, orientation grid, checkerboard, rows and columns. Each stage gets an equal share of the total duration; allow at least 8 seconds.',
+      red: 'Check the red channel and look for missing or swapped colours.',
+      green: 'Check the green channel and look for missing or swapped colours.',
+      blue: 'Check the blue channel and look for missing or swapped colours.',
+      white: 'Check whether all three colour channels light together.',
+      checkerboard: 'Check alternating 8 × 8 pixel blocks for mapping artifacts.',
+      rows: 'Follow a moving horizontal line across logical canvas rows to check image mapping.',
+      columns: 'Follow a moving vertical line across logical canvas columns to check image mapping.',
+    }[pattern]);
+  }
+
+  function renderDiagnosticStatus(status, previousTest) {
+    const layout = status.panel_layout;
+    const key = JSON.stringify(layout || null);
+    if (key !== state.diagnosticTargetKey) {
+      state.diagnosticTargetKey = key;
+      const selected = $('testTarget').value;
+      const all = document.createElement('option');
+      all.value = ''; all.textContent = 'Whole display';
+      $('testTarget').replaceChildren(all);
+      if (layout && !layout.approximate) {
+        for (const panel of layout.panels || []) {
+          if (panel.discarded || panel.approximate || panel.width <= 0 || panel.height <= 0) continue;
+          const option = document.createElement('option');
+          option.value = `${panel.chain}:${panel.index}`;
+          option.textContent = `Chain ${panel.chain + 1} · panel ${panel.index + 1}`;
+          $('testTarget').append(option);
+        }
+      }
+      if ([...$('testTarget').options].some((option) => option.value === selected)) $('testTarget').value = selected;
+      setText('testTargetHelp', !layout ? 'Waiting for the active panel arrangement.' : layout.approximate ? 'This mapper has approximate or split panel bounds. Test the whole display; individual panel targeting is unavailable.' : 'Targets follow the active setup. Unselected panels stay dark during the test.');
+    }
+    const diagnostic = status.diagnostic;
+    $('diagnosticProgress').hidden = !diagnostic;
+    if (diagnostic) {
+      const percent = Math.max(0, Math.min(100, Number(diagnostic.elapsed_seconds) / Math.max(0.1, Number(diagnostic.duration_seconds)) * 100));
+      $('diagnosticProgressBar').value = percent;
+      const step = Number(diagnostic.step_index) + 1;
+      const total = Number(diagnostic.step_count);
+      setText('diagnosticStep', `${step} / ${total}`);
+      const target = diagnostic.target ? `chain ${diagnostic.target.chain + 1}, panel ${diagnostic.target.index + 1}` : 'whole display';
+      const stage = total > 1 ? `Stage ${step}/${total} · ` : '';
+      setText('testFeedback', `${stage}${diagnosticName(diagnostic.current_pattern)} · ${target} · ${Math.max(0, Math.ceil(Number(diagnostic.remaining_seconds) || 0))}s remaining. Normal scene output returns automatically.`);
+    } else if (status.test_pattern) {
+      setText('testFeedback', `${diagnosticName(status.test_pattern)} test active · ${Math.max(0, Math.ceil(Number(status.test_remaining_seconds) || 0))}s remaining. Normal scene output returns automatically.`);
+    } else if (previousTest) setText('testFeedback', 'Test completed. Normal scene output restored.');
+  }
+
+  function selectedPanelProfile() {
+    return state.panelProfiles?.profiles.find((profile) => profile.id === $('panelProfileSelect').value);
+  }
+
+  function renderPanelProfiles() {
+    const selected = $('panelProfileSelect').value;
+    const placeholder = document.createElement('option');
+    placeholder.value = ''; placeholder.textContent = 'New profile';
+    $('panelProfileSelect').replaceChildren(placeholder);
+    for (const profile of state.panelProfiles?.profiles || []) {
+      const option = document.createElement('option');
+      option.value = profile.id; option.textContent = profile.name;
+      $('panelProfileSelect').append(option);
+    }
+    if (state.panelProfiles?.profiles.some((profile) => profile.id === selected)) $('panelProfileSelect').value = selected;
+    const count = state.panelProfiles?.profiles.length;
+    setText('panelProfilesSummary', count == null ? 'Reuse a complete panel setup' : `${count} / ${state.panelProfiles.max_profiles} profiles saved on this controller`);
+    renderPanelProfileDetail();
+  }
+
+  function renderPanelProfileDetail(fillFields = false) {
+    const profile = selectedPanelProfile();
+    if (fillFields) {
+      $('panelProfileName').value = profile?.name || '';
+      $('panelProfileNotes').value = profile?.notes || '';
+    }
+    setText('panelProfileDetail', profile ? `${profile.panels.cols} × ${profile.panels.rows} px per panel · ${profile.panels.chain_length} per chain × ${profile.panels.parallel} output(s) · ${profile.panels.mapping}. Loading keeps your current output driver and clears hardware confirmation.` : 'Profiles keep the current output driver and require a fresh hardware confirmation when loaded.');
+    updateAvailability();
+  }
+
+  async function loadPanelProfiles() {
+    if (!state.connected || state.panelProfilesBusy) return;
+    state.panelProfilesBusy = true;
+    updateAvailability();
+    try {
+      state.panelProfiles = await request('/api/panels/profiles');
+      state.panelProfilesError = ''; state.panelProfilesConflict = false;
+      renderPanelProfiles();
+      setText('panelProfilesFeedback', state.panelProfiles.profiles.length ? 'Choose a profile to load, update or delete it.' : 'No profiles yet. Name the current panel draft to save your first setup.');
+    } catch (error) {
+      state.panelProfilesError = error.message;
+      setText('panelProfilesFeedback', `Profiles unavailable: ${error.message}`);
+      if (error.status === 401 || error.status === 403) handleFailure(error);
+    } finally { state.panelProfilesBusy = false; updateAvailability(); }
+  }
+
+  async function writePanelProfile(update = false) {
+    if (!state.draft || !state.panelProfiles || state.panelProfilesBusy || state.panelProfilesConflict || !state.connected) return;
+    const selected = selectedPanelProfile();
+    if (update && !selected) return;
+    const name = $('panelProfileName').value.trim(), notes = $('panelProfileNotes').value.trim();
+    if (!name || name.length > 64) { toast('Enter a profile name between 1 and 64 characters.', true); $('panelProfileName').focus(); return; }
+    if (!$('panelProfileNotes').reportValidity()) return;
+    if (update && !await confirmReplace('Update this panel profile?', `Replace “${selected.name}” with the current panel draft and the name and notes above? The running display is unchanged.`, 'Update profile')) return;
+    const knownIds = new Set(state.panelProfiles.profiles.map((profile) => profile.id));
+    state.panelProfilesBusy = true;
+    updateAvailability();
+    try {
+      const body = { revision: state.panelProfiles.revision, name, notes, panels: clone(state.draft.panels) };
+      if (update) body.id = selected.id;
+      state.panelProfiles = await request('/api/panels/profiles', { method: 'POST', body: JSON.stringify(body) });
+      state.panelProfilesError = '';
+      renderPanelProfiles();
+      $('panelProfileSelect').value = update ? selected.id : state.panelProfiles.profiles.find((profile) => !knownIds.has(profile.id))?.id || '';
+      renderPanelProfileDetail(true);
+      setText('panelProfilesFeedback', update ? 'Profile updated. It can now be loaded into a panel draft.' : 'Panel draft saved as a profile. The running display is unchanged.');
+      toast(update ? 'Panel profile updated.' : 'Panel profile saved.');
+    } catch (error) { panelProfileFailure(error); }
+    finally { state.panelProfilesBusy = false; updateAvailability(); }
+  }
+
+  function panelProfileFailure(error) {
+    state.panelProfilesError = error.message;
+    state.panelProfilesConflict = isRevisionConflict(error);
+    setText('panelProfilesFeedback', state.panelProfilesConflict ? 'Profiles changed in another session. Your draft, name and notes are kept. Refresh profiles before saving or deleting again.' : error.message);
+    if (error.status === 401 || error.status === 403) handleFailure(error);
+    else toast(state.panelProfilesConflict ? 'Profiles changed elsewhere. Refresh the profiles list and try again.' : error.message, true);
+  }
+
+  async function loadSelectedPanelProfile() {
+    const profile = selectedPanelProfile();
+    if (!profile || !state.draft || state.panelProfilesBusy) return;
+    if (JSON.stringify(state.draft.panels) !== JSON.stringify(state.saved?.panels) && !await confirmReplace('Load this panel profile?', `Replace your panel draft with “${profile.name}”? Scene, sensor and display settings are kept.`, 'Load profile')) return;
+    editPanelDraft((panels) => {
+      const backend = panels.backend;
+      Object.keys(panels).forEach((key) => delete panels[key]);
+      Object.assign(panels, clone(profile.panels), { backend, confirmed: false });
+    });
+    setText('panelProfilesFeedback', `“${profile.name}” loaded into the panel draft. Review the arrangement and confirm the hardware before Save & apply.`);
+    toast('Profile loaded into the panel draft. Review it before applying.');
+  }
+
+  async function deleteSelectedPanelProfile() {
+    const selected = selectedPanelProfile();
+    if (!selected || state.panelProfilesBusy || state.panelProfilesConflict || !state.connected) return;
+    if (!await confirmReplace('Delete this panel profile?', `Remove “${selected.name}” from this controller? Your current draft and the running display are kept.`, 'Delete profile')) return;
+    state.panelProfilesBusy = true;
+    updateAvailability();
+    try {
+      state.panelProfiles = await request('/api/panels/profiles/delete', { method: 'POST', body: JSON.stringify({ revision: state.panelProfiles.revision, id: selected.id }) });
+      state.panelProfilesError = '';
+      renderPanelProfiles(); renderPanelProfileDetail(true);
+      setText('panelProfilesFeedback', 'Profile deleted. Your draft is unchanged.');
+      toast('Panel profile deleted.');
+    } catch (error) { panelProfileFailure(error); }
+    finally { state.panelProfilesBusy = false; updateAvailability(); }
+  }
+
+  function placementSnapshot(editor = state.placement) {
+    return editor ? JSON.stringify({ width: editor.width, height: editor.height, tiles: editor.tiles }) : '';
+  }
+
+  function placementChanged() {
+    return Boolean(state.placement && placementSnapshot() !== state.placement.initial);
+  }
+
+  function placementStale() {
+    return Boolean(state.placement && state.placement.baseSignature !== JSON.stringify(state.draft?.panels));
+  }
+
+  function placementSize(tile, editor = state.placement) {
+    return tile.rotation % 180 ? { width: editor.panelHeight, height: editor.panelWidth } : { width: editor.panelWidth, height: editor.panelHeight };
+  }
+
+  function placementMapper(editor = state.placement) {
+    return `Remap:${editor.width},${editor.height}|${editor.tiles.map((tile) => `${tile.x},${tile.y}${tile.visible ? 'nesw'[tile.rotation / 90] : 'x'}`).join('|')}`;
+  }
+
+  function placementProblem() {
+    const editor = state.placement;
+    if (!editor) return '';
+    if (![editor.width, editor.height].every((value) => Number.isInteger(value) && value >= 1 && value <= 4096)) return 'Enter whole-number canvas dimensions from 1 to 4096 pixels.';
+    if (editor.width * editor.height > 262144) return 'The canvas can contain at most 262,144 pixels. Reduce its width or height.';
+    const visible = editor.tiles.filter((tile) => tile.visible);
+    if (!visible.length) return 'Include at least one panel in the canvas.';
+    for (const tile of editor.tiles) {
+      if (![tile.x, tile.y].every((value) => Number.isInteger(value) && value >= 0 && value <= 4096)) return `Chain ${tile.chain + 1}, panel ${tile.index + 1}: enter whole-number positions from 0 to 4096.`;
+      const size = placementSize(tile);
+      if (tile.visible && (tile.x + size.width > editor.width || tile.y + size.height > editor.height)) return `Chain ${tile.chain + 1}, panel ${tile.index + 1} extends beyond the canvas. Move it or enlarge the canvas.`;
+    }
+    for (let i = 0; i < visible.length; i++) {
+      const a = visible[i], as = placementSize(a);
+      for (let j = i + 1; j < visible.length; j++) {
+        const b = visible[j], bs = placementSize(b);
+        if (a.x < b.x + bs.width && a.x + as.width > b.x && a.y < b.y + bs.height && a.y + as.height > b.y) return `Panels ${a.chain + 1}:${a.index + 1} and ${b.chain + 1}:${b.index + 1} overlap. Move them apart before using this layout.`;
+      }
+    }
+    if (placementMapper().length > 8192) return 'This placement needs more than the driver’s 8,192-character mapper limit. Reduce the physical panel count or use a compact mapper pipeline.';
+    return '';
+  }
+
+  function updateCommissioningAvailability(editingBlocked) {
+    const ready = Boolean(state.draft), profile = selectedPanelProfile();
+    const profileBlocked = !ready || editingBlocked || state.panelProfilesBusy;
+    $('panelProfileSelect').disabled = profileBlocked || !state.panelProfiles;
+    $('panelProfileName').disabled = profileBlocked;
+    $('panelProfileNotes').disabled = profileBlocked;
+    $('reloadPanelProfilesButton').disabled = !state.connected || state.panelProfilesBusy || editingBlocked;
+    $('loadPanelProfileButton').disabled = profileBlocked || !profile;
+    const writeBlocked = profileBlocked || !state.connected || !state.panelProfiles || state.panelProfilesConflict;
+    $('savePanelProfileButton').disabled = writeBlocked || state.panelProfiles?.profiles.length >= state.panelProfiles?.max_profiles;
+    $('updatePanelProfileButton').disabled = writeBlocked || !profile;
+    $('deletePanelProfileButton').disabled = writeBlocked || !profile;
+    setText('reloadPanelProfilesButton', state.panelProfilesBusy ? 'Working…' : 'Refresh profiles');
+    const placementBlocked = !ready || editingBlocked || state.placementBusy;
+    $('openPlacementButton').disabled = placementBlocked || !state.connected;
+    setText('openPlacementButton', state.placementBusy ? 'Checking layout…' : state.placement ? 'Reload from draft' : 'Edit draft layout');
+    const stale = placementStale();
+    const editorBlocked = placementBlocked || stale;
+    $('placementWorkspace').setAttribute('aria-busy', String(state.placementBusy));
+    for (const id of ['placementWidth', 'placementHeight', 'placementSnap', 'placementX', 'placementY', 'placementRotation', 'placementVisible', 'rotatePlacementButton', 'resetPlacementButton']) $(id).disabled = editorBlocked;
+    $('usePlacementButton').disabled = editorBlocked || !state.placement || !state.connected || Boolean(placementProblem());
+    $('placementCanvas').classList.toggle('placement-disabled', editorBlocked);
+    $('placementCanvas').setAttribute('aria-disabled', String(editorBlocked));
+    $('placementPanelList').querySelectorAll('button').forEach((button) => { button.disabled = editorBlocked; });
+    if (stale) setText('placementMessage', 'The panel draft changed after this editor was opened. Your editor work is kept here. Reload from draft before making more changes or using this layout.');
+    else if (state.placement) setText('placementMessage', state.placementMessage || (placementChanged() ? 'Layout edits are local to this editor. Choose Use this layout to copy them into the draft.' : 'This workspace has its own copy of the draft. Using it creates one explicit Remap transform; nothing reaches the display until Save & apply.'));
+  }
+
+  async function openPlacementEditor() {
+    if (!state.draft || state.placementBusy || !state.connected) return;
+    if (placementChanged() && !await confirmReplace('Reload the layout editor?', 'Replace the placements in this editor with the current panel draft? The running display is unchanged.', 'Reload editor')) return;
+    const snapshot = clone(state.draft), signature = JSON.stringify(snapshot.panels);
+    let opened = false;
+    state.placementBusy = true;
+    updateAvailability();
+    try {
+      const result = await validatePanels(snapshot);
+      if (signature !== JSON.stringify(state.draft.panels)) throw new ApiError('The panel draft changed during validation. Open the editor again.');
+      const panels = result.config.panels, layout = result.layout;
+      const mapper = panels.pixel_mapper.trim();
+      if (layout.approximate || layout.panels.some((tile) => tile.approximate || tile.mirrored) || (mapper && !/^Remap:[^;]+$/i.test(mapper))) {
+        throw new ApiError('This layout uses a mapper pipeline that the whole-panel editor cannot preserve exactly. Your pipeline is kept unchanged. Edit it in All driver options, or choose a direct arrangement to start a new layout.');
+      }
+      let tiles;
+      if (mapper) {
+        tiles = mapper.slice(mapper.indexOf(':') + 1).split('|').slice(1).map((entry, number) => {
+          const match = entry.match(/^(\d+),(\d+)([neswx])$/i);
+          if (!match) throw new ApiError('This Remap cannot be opened as whole panels. Use the mapper editor to review it.');
+          const direction = match[3].toLowerCase();
+          return { chain: Math.floor(number / panels.chain_length), index: number % panels.chain_length, x: Number(match[1]), y: Number(match[2]), rotation: Math.max(0, 'nesw'.indexOf(direction)) * 90, visible: direction !== 'x' };
+        });
+      } else tiles = layout.panels.map((tile) => ({ chain: tile.chain, index: tile.index, x: tile.x, y: tile.y, rotation: 0, visible: true }));
+      const editor = { baseSignature: signature, panelWidth: panels.cols, panelHeight: panels.rows, width: layout.width, height: layout.height, tiles, selected: 0 };
+      editor.initial = placementSnapshot(editor);
+      state.placement = editor; state.placementMessage = '';
+      $('placementWorkspace').hidden = false;
+      opened = true;
+      renderPlacementEditor();
+    } catch (error) {
+      state.placementMessage = error.message;
+      setText('placementMessage', error.message);
+      if (error.status === 401 || error.status === 403) handleFailure(error);
+      else toast(error.message, true);
+    } finally {
+      state.placementBusy = false; updateAvailability();
+      if (opened) $('placementWidth').focus({ preventScroll: true });
+    }
+  }
+
+  function renderPlacementEditor() {
+    const editor = state.placement;
+    if (!editor) return;
+    const tile = editor.tiles[editor.selected];
+    const previousFocus = document.activeElement;
+    const focusedList = previousFocus?.closest('#placementPanelList');
+    const restoreFocus = previousFocus?.closest('#placementCanvas, #placementPanelList') && previousFocus?.dataset.placementIndex;
+    const listScroll = $('placementPanelList').scrollTop;
+    for (const [id, value] of [['placementWidth', editor.width], ['placementHeight', editor.height], ['placementX', tile.x], ['placementY', tile.y], ['placementRotation', tile.rotation]]) {
+      if (document.activeElement !== $(id)) $(id).value = value ?? '';
+    }
+    $('placementVisible').checked = tile.visible;
+    setText('placementSelectedLabel', `Chain ${tile.chain + 1} · panel ${tile.index + 1}`);
+    const problem = placementProblem();
+    setText('placementValidation', problem || `${editor.tiles.filter((item) => item.visible).length} of ${editor.tiles.length} panels visible · ${editor.width} × ${editor.height} px. Layout is ready to copy into the draft.`);
+    $('placementValidation').className = `setup-validation ${problem ? 'error' : 'ready'}`;
+    const svg = $('placementCanvas'), ns = 'http://www.w3.org/2000/svg';
+    const make = (tag, attributes, content) => {
+      const node = document.createElementNS(ns, tag);
+      Object.entries(attributes).forEach(([key, value]) => node.setAttribute(key, String(value)));
+      if (content != null) node.textContent = content;
+      return node;
+    };
+    const width = Math.max(1, Number(editor.width) || 1), height = Math.max(1, Number(editor.height) || 1);
+    svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    const snap = placementSnap();
+    const defs = make('defs', {}), grid = make('pattern', { id: 'placementGridPattern', width: snap.x, height: snap.y, patternUnits: 'userSpaceOnUse' });
+    grid.append(make('path', { d: `M ${snap.x} 0 L 0 0 0 ${snap.y}`, fill: 'none', stroke: '#ffffff', 'stroke-opacity': '.12', 'stroke-width': '.5' }));
+    defs.append(grid);
+    svg.replaceChildren(defs, make('rect', { width, height, fill: '#0a0a0d' }), make('rect', { width, height, fill: 'url(#placementGridPattern)' }));
+    $('placementPanelList').replaceChildren();
+    editor.tiles.forEach((item, number) => {
+      const selected = number === editor.selected, size = placementSize(item);
+      const label = `Chain ${item.chain + 1}, panel ${item.index + 1}, ${item.visible ? `X ${item.x}, Y ${item.y}, rotated ${item.rotation} degrees` : 'excluded from canvas'}`;
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'placement-panel-button';
+      button.dataset.placementIndex = String(number);
+      button.setAttribute('aria-label', label); button.setAttribute('aria-pressed', String(selected));
+      button.textContent = `${item.chain + 1}:${item.index + 1}${item.visible ? '' : ' · off'}`;
+      $('placementPanelList').append(button);
+      if (!item.visible || !Number.isFinite(item.x) || !Number.isFinite(item.y)) return;
+      const group = make('g', { 'data-placement-index': number, class: `placement-tile${selected ? ' selected' : ''}`, role: 'button', tabindex: selected ? 0 : -1, 'aria-pressed': selected, 'aria-label': label });
+      const inset = Math.min(1, size.width / 8, size.height / 8);
+      group.append(make('rect', { x: item.x + inset, y: item.y + inset, width: Math.max(1, size.width - inset * 2), height: Math.max(1, size.height - inset * 2), rx: Math.min(3, size.width / 10), class: 'placement-tile-face', 'vector-effect': 'non-scaling-stroke' }));
+      const fontSize = Math.max(3, Math.min(12, size.width / 4, size.height / 3));
+      group.append(make('text', { x: item.x + size.width / 2, y: item.y + size.height / 2, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': fontSize, fill: '#f5f5f7', 'pointer-events': 'none' }, `${item.chain + 1}:${item.index + 1}`));
+      let corner = [0, 0];
+      for (let turn = 0; turn < item.rotation / 90; turn++) corner = [1 - corner[1], corner[0]];
+      const margin = Math.min(5, size.width / 5, size.height / 5);
+      group.append(make('circle', { cx: item.x + (corner[0] ? size.width - margin : margin), cy: item.y + (corner[1] ? size.height - margin : margin), r: Math.min(2, size.width / 10, size.height / 10), fill: '#66d78d', 'pointer-events': 'none' }));
+      svg.append(group);
+    });
+    if (restoreFocus !== undefined && restoreFocus !== false && restoreFocus !== null) {
+      const parent = focusedList ? $('placementPanelList') : svg;
+      parent.querySelector(`[data-placement-index="${editor.selected}"]`)?.focus({ preventScroll: true });
+    }
+    $('placementPanelList').scrollTop = listScroll;
+    updateAvailability();
+  }
+
+  function placementSnap() {
+    return $('placementSnap').value === 'panel' ? { x: state.placement.panelWidth, y: state.placement.panelHeight } : { x: Number($('placementSnap').value), y: Number($('placementSnap').value) };
+  }
+
+  function canEditPlacement() {
+    return Boolean(state.placement && !placementStale() && !state.placementBusy && !state.saving && !state.loading && !state.panelApplyBusy && !['queued', 'applying'].includes(state.panelState?.apply?.state));
+  }
+
+  function placementEdited() {
+    state.placementMessage = '';
+    renderPlacementEditor();
+  }
+
+  function movePlacement(x, y) {
+    const editor = state.placement, tile = editor.tiles[editor.selected], size = placementSize(tile);
+    tile.x = Math.max(0, Math.min(Math.max(0, editor.width - size.width), x));
+    tile.y = Math.max(0, Math.min(Math.max(0, editor.height - size.height), y));
+    placementEdited();
+  }
+
+  function rotatePlacement() {
+    if (!canEditPlacement()) return;
+    const tile = state.placement.tiles[state.placement.selected];
+    tile.rotation = (tile.rotation + 90) % 360;
+    placementEdited();
+  }
+
+  function placementKeydown(event) {
+    if (!canEditPlacement() || event.altKey || event.ctrlKey || event.metaKey) return;
+    const target = event.target.closest('[data-placement-index]');
+    if (!target) return;
+    const key = event.key.toLowerCase();
+    if (!['arrowleft', 'arrowright', 'arrowup', 'arrowdown', 'r', 'enter', ' '].includes(key)) return;
+    event.preventDefault();
+    state.placement.selected = Number(target.dataset.placementIndex);
+    if (key === 'r') { rotatePlacement(); return; }
+    if (key === 'enter' || key === ' ') { renderPlacementEditor(); return; }
+    const tile = state.placement.tiles[state.placement.selected], snap = placementSnap(), multiplier = event.shiftKey ? 10 : 1;
+    movePlacement(tile.x + (key === 'arrowright' ? snap.x : key === 'arrowleft' ? -snap.x : 0) * multiplier, tile.y + (key === 'arrowdown' ? snap.y : key === 'arrowup' ? -snap.y : 0) * multiplier);
+  }
+
+  function placementPointer(event) {
+    const svg = $('placementCanvas'), matrix = svg.getScreenCTM();
+    if (!matrix) return null;
+    const point = svg.createSVGPoint(); point.x = event.clientX; point.y = event.clientY;
+    return point.matrixTransform(matrix.inverse());
+  }
+
+  async function usePlacement() {
+    if (!canEditPlacement() || !state.connected) return;
+    const problem = placementProblem();
+    if (problem) { toast(problem, true); return; }
+    const editor = state.placement, signature = editor.baseSignature, localSignature = placementSnapshot();
+    const candidate = clone(state.draft);
+    candidate.panels.pixel_mapper = placementMapper();
+    candidate.panels.confirmed = false;
+    state.placementBusy = true;
+    updateAvailability();
+    try {
+      const result = await request('/api/panels/validate', { method: 'POST', body: JSON.stringify({ config: candidate }) });
+      if (signature !== JSON.stringify(state.draft.panels) || localSignature !== placementSnapshot()) throw new ApiError('The draft or layout changed during validation. Review the editor and try again.');
+      state.draft.panels.pixel_mapper = result.config.panels.pixel_mapper;
+      state.draft.panels.confirmed = false;
+      editor.baseSignature = JSON.stringify(state.draft.panels);
+      editor.initial = placementSnapshot();
+      state.placementMessage = 'Layout copied into your panel draft. Review the preview, confirm the hardware, then Save & apply when ready.';
+      populateDraftFields(); setDirty();
+      toast('Layout copied into the draft. Physical output is unchanged.');
+    } catch (error) {
+      if (error.status === 401 || error.status === 403) handleFailure(error);
+      else { state.placementMessage = error.message; toast(error.message, true); }
+    } finally { state.placementBusy = false; updateAvailability(); }
+  }
+
   function fieldValue(field) {
     if (field.type === 'checkbox') return field.checked;
     if (field.type === 'number' || field.type === 'range' || field.dataset.number) return field.value === '' ? null : Number(field.value);
@@ -829,7 +1244,7 @@
   function updateAvailability() {
     const ready = Boolean(state.draft);
     const applying = state.panelApplyBusy || ['queued', 'applying'].includes(state.panelState?.apply?.state);
-    const editingBlocked = state.saving || state.loading || applying;
+    const editingBlocked = state.saving || state.loading || applying || state.placementBusy;
     $('configFields').disabled = !ready || editingBlocked;
     $('saveButton').disabled = !ready || !state.connected || !state.dirty || editingBlocked || state.conflict;
     $('reloadButton').disabled = !ready || !state.connected || editingBlocked;
@@ -858,9 +1273,12 @@
     $('reviewAttemptButton').disabled = editingBlocked;
     for (const id of ['mapperChoice', 'mapperStage', 'addMapperButton']) $(id).disabled = !state.panelOptions || editingBlocked;
     $('buildRemapButton').disabled = !ready || editingBlocked;
+    $('stopTestButton').disabled ||= !state.status?.test_pattern;
+    $('testButton').disabled ||= !state.status?.power;
+    updateCommissioningAvailability(editingBlocked);
     $('lockButton').disabled = applying;
     $('saveButton').firstChild.textContent = state.saving ? 'Saving…' : 'Save changes';
-    $('saveBar').classList.toggle('dirty', state.dirty || state.conflict);
+    $('saveBar').classList.toggle('dirty', state.dirty || state.conflict || placementChanged());
     if (state.conflict) {
       $('saveTitle').textContent = 'Saved settings changed elsewhere';
       $('saveDescription').textContent = 'Export your edits if needed, then reload the latest settings.';
@@ -875,7 +1293,10 @@
       $('saveDescription').textContent = 'Reading the device configuration.';
     } else if (state.dirty) {
       $('saveTitle').textContent = 'Unsaved changes';
-      $('saveDescription').textContent = 'Save scene and display edits here. Panel changes also need Apply in Panel setup.';
+      $('saveDescription').textContent = placementChanged() ? 'Choose Use this layout to include the panel editor changes, then save the draft.' : 'Save scene and display edits here. Panel changes also need Apply in Panel setup.';
+    } else if (placementChanged()) {
+      $('saveTitle').textContent = 'Layout editor has changes';
+      $('saveDescription').textContent = 'Choose Use this layout to copy the arrangement into your draft.';
     } else if (ready) {
       $('saveTitle').textContent = 'All changes saved';
       $('saveDescription').textContent = 'Playback controls take effect immediately.';
@@ -1047,7 +1468,7 @@
       $('displayStage').style.setProperty('--frame-aspect', String(width / height));
     }
     renderActivePanelGrid(status.panel_layout);
-    const testName = status.test_pattern ? `${status.test_pattern.charAt(0).toUpperCase()}${status.test_pattern.slice(1)} panel test` : null;
+    const testName = status.test_pattern ? `${diagnosticName(status.diagnostic?.current_pattern || status.test_pattern)} panel test` : null;
     $('currentScene').textContent = !status.power ? 'Output off' : testName || status.scene_label || names[status.scene_kind] || 'Waiting for scene';
     const elapsed = Number(status.elapsed_seconds) || 0;
     const remaining = Number(status.remaining_seconds) || 0;
@@ -1081,10 +1502,7 @@
     updateRestartNotice();
     $('outputNotice').hidden = !status.output_error;
     $('outputDetail').textContent = status.output_error || '';
-    if (status.test_pattern) {
-      const patternName = status.test_pattern === 'grid' ? 'Grid' : status.test_pattern.charAt(0).toUpperCase() + status.test_pattern.slice(1);
-      $('testFeedback').textContent = `${patternName} test active · ${Math.max(0, Math.ceil(Number(status.test_remaining_seconds) || 0))}s remaining. Playlist resumes automatically.`;
-    } else if (previousTest) $('testFeedback').textContent = 'Test completed. Playlist output restored.';
+    renderDiagnosticStatus(status, previousTest);
     const warnings = Array.isArray(status.warnings) ? status.warnings.filter((warning) => warning !== 'Saved hardware settings require a service restart') : [];
     $('warningNotice').hidden = warnings.length === 0;
     $('warningDetail').textContent = warnings.join(' · ');
@@ -1159,8 +1577,8 @@
     updateAvailability();
     try {
       renderStatus(await request('/api/control', { method: 'POST', body: JSON.stringify(body) }));
-      if (body.action === 'test') $('testFeedback').textContent = `${names[body.pattern] || (body.pattern === 'grid' ? 'Grid' : body.pattern.charAt(0).toUpperCase() + body.pattern.slice(1))} test requested for ${body.seconds}s. The playlist returns automatically.`;
-      if (body.action === 'stop_test') $('testFeedback').textContent = 'Test stopped. Playlist output restored.';
+      if (body.action === 'test' && !state.status?.test_pattern) $('testFeedback').textContent = `${diagnosticName(body.pattern)} test requested for ${body.seconds}s. Normal scene output returns automatically.`;
+      if (body.action === 'stop_test') $('testFeedback').textContent = 'Test stopped. Normal scene output restored.';
     } catch (error) { handleFailure(error, true); }
     finally { state.controlBusy = false; updateAvailability(); }
   }
@@ -1233,6 +1651,73 @@
     populateDraftFields();
     setDirty();
   }
+
+  $('panelProfileSelect').addEventListener('change', () => renderPanelProfileDetail(true));
+  for (const id of ['panelProfilesSection', 'placementWorkspace']) {
+    $(id).addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && event.target.matches('input')) event.preventDefault();
+    });
+  }
+  $('reloadPanelProfilesButton').addEventListener('click', loadPanelProfiles);
+  $('savePanelProfileButton').addEventListener('click', () => writePanelProfile());
+  $('updatePanelProfileButton').addEventListener('click', () => writePanelProfile(true));
+  $('loadPanelProfileButton').addEventListener('click', loadSelectedPanelProfile);
+  $('deletePanelProfileButton').addEventListener('click', deleteSelectedPanelProfile);
+  $('openPlacementButton').addEventListener('click', openPlacementEditor);
+  $('usePlacementButton').addEventListener('click', usePlacement);
+  $('rotatePlacementButton').addEventListener('click', rotatePlacement);
+  $('resetPlacementButton').addEventListener('click', async () => {
+    if (!canEditPlacement()) return;
+    if (placementChanged() && !await confirmReplace('Reset the layout editor?', 'Restore the arrangement last loaded from or copied to the draft? Changes in this editor will be discarded.', 'Reset editor')) return;
+    Object.assign(state.placement, JSON.parse(state.placement.initial));
+    placementEdited();
+  });
+  for (const [id, property] of [['placementWidth', 'width'], ['placementHeight', 'height'], ['placementX', 'x'], ['placementY', 'y'], ['placementRotation', 'rotation']]) {
+    $(id).addEventListener('input', () => {
+      if (!canEditPlacement()) return;
+      const owner = ['width', 'height'].includes(property) ? state.placement : state.placement.tiles[state.placement.selected];
+      owner[property] = $(id).value === '' ? null : Number($(id).value);
+      placementEdited();
+    });
+  }
+  $('placementVisible').addEventListener('change', () => {
+    if (!canEditPlacement()) return;
+    state.placement.tiles[state.placement.selected].visible = $('placementVisible').checked;
+    placementEdited();
+  });
+  $('placementSnap').addEventListener('change', () => { if (canEditPlacement()) renderPlacementEditor(); });
+  $('placementPanelList').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-placement-index]');
+    if (!button || !canEditPlacement()) return;
+    state.placement.selected = Number(button.dataset.placementIndex);
+    renderPlacementEditor();
+  });
+  $('placementPanelList').addEventListener('keydown', placementKeydown);
+  $('placementCanvas').addEventListener('keydown', placementKeydown);
+  $('placementCanvas').addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || !canEditPlacement()) return;
+    const target = event.target.closest('[data-placement-index]');
+    if (!target || !Number.isInteger(state.placement.width) || !Number.isInteger(state.placement.height)) return;
+    const point = placementPointer(event);
+    if (!point) return;
+    event.preventDefault();
+    state.placement.selected = Number(target.dataset.placementIndex);
+    const tile = state.placement.tiles[state.placement.selected];
+    state.placementDrag = { pointerId: event.pointerId, point, x: tile.x, y: tile.y };
+    renderPlacementEditor();
+    $('placementCanvas').querySelector(`[data-placement-index="${state.placement.selected}"]`)?.focus({ preventScroll: true });
+    $('placementCanvas').setPointerCapture(event.pointerId);
+  });
+  $('placementCanvas').addEventListener('pointermove', (event) => {
+    const drag = state.placementDrag;
+    if (!drag || drag.pointerId !== event.pointerId || !canEditPlacement()) return;
+    const point = placementPointer(event);
+    if (!point) return;
+    const snap = placementSnap();
+    movePlacement(Math.round((drag.x + point.x - drag.point.x) / snap.x) * snap.x, Math.round((drag.y + point.y - drag.point.y) / snap.y) * snap.y);
+  });
+  const endPlacementDrag = () => { state.placementDrag = null; };
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) $('placementCanvas').addEventListener(event, endPlacementDrag);
 
   document.querySelectorAll('[data-panel-preset]').forEach((button) => {
     button.addEventListener('click', () => {
@@ -1394,8 +1879,11 @@
   $('testButton').addEventListener('click', () => {
     if (!$('testSeconds').reportValidity()) return;
     if (!state.status?.power) { toast('Turn output on and save before running a panel test.', true); return; }
-    control({ action: 'test', pattern: $('testPattern').value, seconds: Number($('testSeconds').value) });
+    const target = $('testTarget').value;
+    const [chain, index] = target.split(':').map(Number);
+    control({ action: 'test', pattern: $('testPattern').value, seconds: Number($('testSeconds').value), panel: target ? { chain, index } : null });
   });
+  $('testPattern').addEventListener('change', updateDiagnosticPattern);
   $('stopTestButton').addEventListener('click', () => control({ action: 'stop_test' }));
   $('showGrid').addEventListener('change', () => { $('panelGrid').hidden = !$('showGrid').checked; });
   $('refreshNetworkButton').addEventListener('click', refreshNetwork);
@@ -1494,7 +1982,7 @@
   });
 
   window.addEventListener('beforeunload', (event) => {
-    if (state.dirty) { event.preventDefault(); event.returnValue = ''; }
+    if (state.dirty || placementChanged()) { event.preventDefault(); event.returnValue = ''; }
   });
   window.addEventListener('pagehide', () => {
     clearTimeout(state.statusTimer);

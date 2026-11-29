@@ -13,10 +13,11 @@ import threading
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from . import __version__
 from .config import AppConfig, ConfigConflict, ConfigStore
@@ -24,6 +25,7 @@ from .geometry import panel_layout
 from .network import NetworkMonitor
 from .panel_apply import ApplyError, PanelApplyCoordinator
 from .panel_options import panel_options
+from .panel_profiles import MAX_PROFILES, PanelProfileStore, ProfileConflict, ProfileDelete, ProfileError, ProfileNotFound, ProfileWrite
 from .render import render_test
 from .runtime import MatrixRuntime
 
@@ -80,22 +82,39 @@ class PanelApplyRequest(BaseModel):
     revision: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 
 
+class DiagnosticTarget(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    chain: Annotated[int, Field(ge=0, le=2)]
+    index: Annotated[int, Field(ge=0, le=254)]
+
+
 class ControlCommand(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
     action: Literal["pause", "resume", "next", "show", "test", "stop_test"]
     scene_id: Annotated[str | None, Field(max_length=48)] = None
-    pattern: Literal["grid", "red", "green", "blue", "white"] | None = None
+    pattern: Literal["grid", "red", "green", "blue", "white", "checkerboard", "rows", "columns", "sequence"] | None = None
     seconds: Annotated[float, Field(ge=1, le=30)] = 10
+    panel: DiagnosticTarget | None = None
+
+    @model_validator(mode="after")
+    def diagnostic_arguments(self):
+        if self.panel is not None and self.action != "test":
+            raise ValueError("panel targeting is available only for a diagnostic test")
+        if self.action == "test" and self.pattern == "sequence" and self.seconds < 8:
+            raise ValueError("a diagnostic sequence needs at least 8 seconds")
+        return self
 
 
 def create_app(runtime: MatrixRuntime, store: ConfigStore, *, token: str | None,
                network_monitor: NetworkMonitor | None = None,
-               panel_apply: PanelApplyCoordinator | None = None) -> FastAPI:
+               panel_apply: PanelApplyCoordinator | None = None,
+               panel_profiles: PanelProfileStore | None = None) -> FastAPI:
     """The CLI permits missing auth only on an explicitly loopback listener."""
     configuration_lock = threading.RLock()
     bearer = HTTPBearer(auto_error=False)
     network = network_monitor if network_monitor is not None else NetworkMonitor()
     hardware_apply = panel_apply if panel_apply is not None else PanelApplyCoordinator(store)
+    profiles = panel_profiles if panel_profiles is not None else PanelProfileStore.for_config(store.path)
 
     @asynccontextmanager
     async def lifespan(_app):
@@ -110,6 +129,16 @@ def create_app(runtime: MatrixRuntime, store: ConfigStore, *, token: str | None,
     app = FastAPI(title="LumiGrid Matrix", version=__version__, lifespan=lifespan,
                   docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(RequestSizeLimit)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(_request: Request, exc: RequestValidationError):
+        # Inputs such as 1e999 are valid JSON numbers but become infinity in
+        # Python. Echoing them in FastAPI's default error document can itself
+        # fail JSON serialization. The UI needs only the field and explanation;
+        # omit submitted values and validation context from every error.
+        detail = [{key: error[key] for key in ("type", "loc", "msg")}
+                  for error in exc.errors()]
+        return JSONResponse({"detail": detail}, status_code=422)
 
     @app.middleware("http")
     async def response_headers(request: Request, call_next):
@@ -171,13 +200,43 @@ def create_app(runtime: MatrixRuntime, store: ConfigStore, *, token: str | None,
     def hardware_state():
         return {**runtime.hardware_state(), "apply": hardware_apply.status()}
 
+    def profile_response(result):
+        collection, revision = result
+        return {**collection.model_dump(mode="json"), "revision": revision, "max_profiles": MAX_PROFILES}
+
+    def profile_operation(operation, change=None):
+        try:
+            return profile_response(operation() if change is None else operation(change))
+        except ProfileConflict as exc:
+            raise HTTPException(409, {"message": str(exc), "revision": exc.actual_revision}) from exc
+        except ProfileNotFound as exc:
+            raise HTTPException(404, str(exc)) from exc
+        except ValidationError as exc:
+            raise HTTPException(422, exc.errors(include_context=False, include_url=False, include_input=False)) from exc
+        except ProfileError as exc:
+            raise HTTPException(422 if change is not None else 503, str(exc)) from exc
+        except (OSError, ValueError) as exc:
+            raise HTTPException(503, "Panel profiles are unavailable; the display configuration is unchanged.") from exc
+
+    @app.get("/api/panels/profiles", dependencies=protected)
+    def get_panel_profiles():
+        return profile_operation(profiles.snapshot)
+
+    @app.post("/api/panels/profiles", dependencies=protected)
+    def save_panel_profile(change: ProfileWrite):
+        return profile_operation(profiles.save, change)
+
+    @app.post("/api/panels/profiles/delete", dependencies=protected)
+    def delete_panel_profile(change: ProfileDelete):
+        return profile_operation(profiles.delete, change)
+
     def validate_draft(draft: PanelDraft):
         try:
             # Preview never opens GPIO or persists settings. All validation
             # except physical wiring confirmation remains mandatory here.
             config = AppConfig.model_validate(draft.config, context={"preview": True})
         except ValidationError as exc:
-            raise HTTPException(422, exc.errors(include_context=False, include_url=False)) from exc
+            raise HTTPException(422, exc.errors(include_context=False, include_url=False, include_input=False)) from exc
         return config, panel_layout(config.panels)
 
     @app.post("/api/panels/validate", dependencies=protected)
@@ -221,7 +280,7 @@ def create_app(runtime: MatrixRuntime, store: ConfigStore, *, token: str | None,
         safe_runtime = {key: state[key] for key in (
             "mode", "running", "power", "paused", "scene_kind", "scene_count",
             "brightness", "width", "height", "panel_cols", "panel_rows", "frame_id",
-            "uptime_seconds", "local_time", "restart_required", "output",
+            "uptime_seconds", "local_time", "restart_required", "output", "diagnostic",
         )}
         safe_runtime["output_error_present"] = bool(state["output_error"])
         safe_runtime["sensor"] = {key: state["sensor"][key] for key in ("backend", "state", "age_seconds")}
@@ -271,7 +330,8 @@ def create_app(runtime: MatrixRuntime, store: ConfigStore, *, token: str | None,
     def control(command: ControlCommand):
         try:
             return runtime.control(command.action, scene_id=command.scene_id,
-                                   pattern=command.pattern, seconds=command.seconds)
+                                   pattern=command.pattern, seconds=command.seconds,
+                                   panel=command.panel.model_dump() if command.panel is not None else None)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 

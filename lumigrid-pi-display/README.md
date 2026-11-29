@@ -20,8 +20,10 @@ control the LED Node's PWM/addressable outputs.
   service status and a visible simulator indicator.
 - Reordering/editing scenes, JSON import/export, validated settings, atomic saves
   and revision checks so another browser's changes are not silently overwritten.
-- Timed numbered-panel and RGB/white tests. They stop within 30 seconds, honor
-  display power, and cap brightness at 20%.
+- Timed numbered-panel, RGB/white, checkerboard and moving row/column tests,
+  including an automatic eight-pattern sequence. Test the whole display or one
+  exactly mapped panel. Tests expire within 30 seconds, honor display power and
+  the night cap, and limit brightness to 20%.
 - An explicit simulator and a native HUB75 backend using
   [rpi-rgb-led-matrix](https://github.com/hzeller/rpi-rgb-led-matrix).
 - An SHT2x I²C driver with CRC validation, calibration offsets, reconnect/reset
@@ -40,12 +42,21 @@ control the LED Node's PWM/addressable outputs.
 - Complete [panel setup through the UI](docs/PANELS.md): one panel, two horizontal
   or vertical panels, a 7 × 2 wall, and custom wiring/placement. Draft previews
   use the same geometry calculations as the native driver adapter.
+- A visual whole-panel editor with mouse/touch dragging, keyboard movement,
+  snapping, quarter-turn rotation, canvas sizing and excluded panels. It opens
+  direct layouts or a single Remap and validates placements before copying them
+  into the setup draft.
+- Up to 16 named panel profiles, with notes, saved independently of live settings.
+  Profiles retain geometry, adapter and timing choices; loading one preserves
+  the selected output backend and requires fresh hardware confirmation.
 - The pinned driver's available GPIO mappings, all 25 multiplex choices, all
   six pixel mappers, row-address/scan modes, colour order, special panel ICs,
   PWM depth/timing/dithering, refresh limiting and luminance correction.
 - **Save & apply** with automatic browser reconnection and a separate managed
   service that restores previous hardware settings if the replacement fails
   its startup health check. Scene/display preferences survive that rollback.
+  Each apply keeps its own previous-hardware snapshot, including when recovery
+  is itself interrupted before completion.
 
 The repository records **Joy-IT LED-Matrix01 panels: 64 × 64 pixels each**, in
 seven columns and two rows. The default canvas therefore matches the recorded
@@ -242,6 +253,7 @@ absent. Invalid existing files cause an error and are preserved.
 | Path on Pi | Purpose |
 | --- | --- |
 | `/var/lib/lumigrid-matrix/config.json` | Durable display and sensor settings |
+| `/var/lib/lumigrid-matrix/config.panel-profiles.json` | Named panel setups; separate from settings import/export |
 | `/var/lib/lumigrid-matrix/panel-apply-request.json` | Temporary revision-bound request from the authenticated UI |
 | `/var/lib/lumigrid-matrix-control/` | Root-owned apply status, capabilities and last verified hardware checkpoint |
 | `/etc/lumigrid-matrix/environment` | Access key, bind address, port and runtime identity |
@@ -310,6 +322,9 @@ enable cross-origin controls.
 | `PUT /api/config` | Save `{config, revision}`; stale revisions return HTTP 409 |
 | `GET /api/panels/options` | Exact pinned driver catalog, limits and managed-apply capabilities |
 | `GET /api/panels/state` | Active hardware settings, mapped physical panel layout and apply job status |
+| `GET /api/panels/profiles` | `{schema_version, revision, max_profiles, profiles}`; up to 16 named setups |
+| `POST /api/panels/profiles` | Create `{revision, name, notes, panels}` or update an existing profile with its `id` |
+| `POST /api/panels/profiles/delete` | Delete `{revision, id}`; stale profile revisions return HTTP 409 |
 | `POST /api/panels/validate` | Validate/normalize `{config}` draft, dimensions and warnings without saving or GPIO |
 | `POST /api/panels/preview` | Render a numbered PNG of a validated draft layout without changing output |
 | `POST /api/panels/apply` | Queue the already-saved `{revision}`; HTTP 202, brief restart and startup rollback |
@@ -324,6 +339,25 @@ Examples of control bodies:
 ```json
 {"action":"test","pattern":"grid","seconds":10}
 ```
+
+```json
+{"action":"test","pattern":"sequence","seconds":16,"panel":{"chain":0,"index":0}}
+```
+
+Panel targets use zero-based chain and panel indices; the dashboard labels the
+same panel **1:1**. Omit `panel` or use `null` to test the whole display. A sequence
+needs 8–30 seconds total, shared equally by its eight stages; other tests accept
+1–30 seconds. Status includes the active stage, target and remaining time under
+`diagnostic`. Targeted tests use the running layout and reject discarded panels
+or approximate/split-panel mappings. Row and column sweeps move through logical
+image coordinates, independently of the panel's electrical scan order.
+
+Profiles have their own revision and do not change `/api/config`. Stored profile
+backend/confirmation values are normalized to simulator/unconfirmed. The UI
+preserves its current draft backend when loading a profile and clears hardware
+confirmation. Profile updates/deletes use the same revision conflict protection
+as configuration saves. A corrupt profile file is preserved and reported as
+unavailable while display rendering and ordinary settings remain independent.
 
 The initial service uses ordinary HTTP on the LAN. For access outside a trusted
 network, place it behind an authenticated HTTPS endpoint or a private VPN;
@@ -355,5 +389,5 @@ electrical constraints and physical acceptance checks. Upstream driver licensing
 is separate from this application; review its provided license when bundling or
 distributing the native dependency.
 
-The [validation record](docs/VALIDATION.md) distinguishes host tests and live
-API/DOM checks from browser and physical-Pi work still pending.
+The [validation record](docs/VALIDATION.md) distinguishes host tests and browser
+checks against the simulator from physical-Pi work still pending.
