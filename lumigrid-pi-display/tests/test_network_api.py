@@ -60,6 +60,21 @@ class NetworkApiTests(unittest.TestCase):
             self.assertEqual(response.headers["cache-control"], "no-store")
         self.assertEqual(self.network.calls, 0)
 
+    def test_wifi_join_requires_authentication_and_does_not_echo_credentials(self):
+        endpoint = "/api/network/join"
+        credentials = {"ssid": "Workshop", "password": "test-secret-password", "hidden": True}
+        with patch("lumigrid_matrix.wifi_join.queue") as queue:
+            self.assertEqual(self.client.get(endpoint).status_code, 401)
+            self.assertEqual(self.client.post(endpoint, json=credentials).status_code, 401)
+            queue.assert_not_called()
+            result = self.client.post(endpoint, json=credentials, headers=self.auth)
+            self.assertEqual(result.status_code, 202)
+            self.assertEqual(result.json(), {"state": "queued"})
+            queue.assert_called_once_with("Workshop", "test-secret-password", True)
+            invalid = self.client.post(endpoint, json={**credentials, "hidden": "yes"}, headers=self.auth)
+            self.assertEqual(invalid.status_code, 422)
+            self.assertNotIn(credentials["password"], invalid.text)
+
     def test_network_lookup_failure_does_not_change_controller_readiness(self):
         response = self.client.get("/api/network", headers=self.auth)
         self.assertEqual(response.status_code, 200)

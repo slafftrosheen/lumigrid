@@ -34,6 +34,16 @@ if apply_worker_running || systemctl is-active --quiet lumigrid-matrix-apply.pat
   echo 'Panel apply could not be paused safely. The display service was retained.' >&2
   exit 1
 fi
+systemctl disable --now lumigrid-wifi-join.path 2>/dev/null || true
+case "$(systemctl show --property=ActiveState --value lumigrid-wifi-join.service 2>/dev/null || true)" in
+active|activating|deactivating|reloading)
+  systemctl enable --now lumigrid-wifi-join.path
+  ((TASK_APPLY_WAS_ACTIVE == 0)) || systemctl start lumigrid-matrix-apply.path
+  echo 'A Wi-Fi switch is running. Wait for it to finish before uninstalling.' >&2
+  exit 1 ;;
+esac
+rm -f -- /etc/systemd/system/lumigrid-wifi-join.path /etc/systemd/system/lumigrid-wifi-join.service
+rm -f -- /var/lib/lumigrid-matrix/wifi-join-request.json
 systemctl disable lumigrid-matrix-apply.path lumigrid-matrix-apply.service 2>/dev/null || true
 rm -f -- /etc/systemd/system/lumigrid-matrix-apply.path /etc/systemd/system/lumigrid-matrix-apply.service
 # An unstarted request is cancelled by uninstalling. Recovery checkpoints and

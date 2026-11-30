@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import importlib
 import os
+from pathlib import Path
 import time
 from threading import Lock
 from typing import Any, Callable
@@ -18,6 +19,17 @@ from .config import panel_geometry
 
 class HardwareError(RuntimeError):
     """Hardware initialization or output failed."""
+
+
+def hub75_pulse_error(config: Any) -> str | None:
+    if (config.backend == "hub75" and not config.disable_hardware_pulsing
+            and Path("/sys/module/snd_bcm2835").exists()):
+        return (
+            "Pi onboard audio (snd_bcm2835) is loaded and blocks HUB75 hardware pulses. "
+            "Disable onboard audio and unload the module, or enable Software timing in "
+            "All driver options for a temporary test."
+        )
+    return None
 
 
 class SensorReadError(RuntimeError):
@@ -94,6 +106,8 @@ class Hub75Output:
         if account.pw_uid == 0 or account.pw_gid == 0:
             raise HardwareError("The target service account and group must both be non-root")
         if matrix_module is None:
+            if error := hub75_pulse_error(config):
+                raise HardwareError(error)
             try:
                 matrix_module = importlib.import_module("rgbmatrix")
             except ImportError as exc:
@@ -131,7 +145,8 @@ class Hub75Output:
             "rp1_pio": 0,
         }
         for name, value in values.items():
-            if not hasattr(options, name):
+            # Some native string getters dereference NULL until first set.
+            if not hasattr(type(options), name):
                 raise HardwareError(f"Installed rgbmatrix lacks {name}; install LumiGrid's pinned driver build")
             setattr(options, name, value)
 

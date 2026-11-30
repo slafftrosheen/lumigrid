@@ -1,0 +1,8 @@
+[Unit]
+Description=Watch for a LumiGrid Wi-Fi join request
+
+[Path]
+PathExists=/var/lib/lumigrid-matrix/wifi-join-request.json
+
+[Install]
+WantedBy=multi-user.target

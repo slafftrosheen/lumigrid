@@ -1,0 +1,17 @@
+[Unit]
+Description=Join a Wi-Fi network requested by LumiGrid
+After=NetworkManager.service lumigrid-hotspot.service
+ConditionPathExists=/var/lib/lumigrid-matrix/wifi-join-request.json
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/lumigrid-matrix/app
+ExecStart=/opt/lumigrid-matrix/venv/bin/python -m lumigrid_matrix.wifi_join
+TimeoutStartSec=150
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/lumigrid-matrix /var/lib/lumigrid-matrix-control /etc/lumigrid-matrix /etc/NetworkManager/system-connections

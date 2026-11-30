@@ -19,9 +19,10 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from . import __version__
+from . import __version__, wifi_join
 from .access import AccessCredentials, TOKEN_PATTERN, credentials_path
 from .config import AppConfig, ConfigConflict, ConfigStore
+from .drivers import hub75_pulse_error
 from .geometry import panel_layout
 from .network import NetworkMonitor
 from .panel_apply import ApplyError, PanelApplyCoordinator
@@ -29,6 +30,13 @@ from .panel_options import panel_options
 from .panel_profiles import MAX_PROFILES, PanelProfileStore, ProfileConflict, ProfileDelete, ProfileError, ProfileNotFound, ProfileWrite
 from .render import render_test
 from .runtime import MatrixRuntime
+
+class WifiJoinRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    ssid: str = Field(max_length=32)
+    password: str = Field(max_length=63, repr=False)
+    hidden: bool = False
+
 
 MAX_REQUEST_BYTES = 64 * 1024
 WEB = Path(__file__).with_name("web")
@@ -244,6 +252,25 @@ def create_app(runtime: MatrixRuntime, store: ConfigStore, *, token: str | None,
         # read the root-only hotspot password; display work remains independent.
         return network.status()
 
+    @app.get("/api/network/join", dependencies=protected)
+    def wifi_join_status():
+        return {"available": wifi_join.available() and network.status()["hotspot"]["configured"],
+                **wifi_join.status()}
+
+    @app.post("/api/network/join", dependencies=protected, status_code=202)
+    def wifi_join_request(request: WifiJoinRequest):
+        if not network.status()["hotspot"]["configured"]:
+            raise HTTPException(409, "Configure the managed hotspot before switching Wi-Fi.")
+        try:
+            wifi_join.queue(request.ssid, request.password, request.hidden)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except ApplyError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except OSError as exc:
+            raise HTTPException(503, "The Wi-Fi switch could not be queued.") from exc
+        return {"state": "queued"}
+
     @app.get("/api/panels/options", dependencies=protected)
     def hardware_options():
         return {**panel_options(), "capabilities": hardware_apply.capabilities()}
@@ -300,6 +327,7 @@ def create_app(runtime: MatrixRuntime, store: ConfigStore, *, token: str | None,
                                           for key in active["active"]["sensor_connection"]}}
         return {"config": config.model_dump(mode="json"), "layout": layout,
                 "warnings": layout["warnings"],
+                "apply_blocker": hub75_pulse_error(config.panels) if hardware_apply.capabilities()["apply_available"] else None,
                 "confirmation_required": config.panels.backend == "hub75" and not config.panels.confirmed,
                 "restart_required": proposed != active["active"], "active_layout": active["layout"]}
 

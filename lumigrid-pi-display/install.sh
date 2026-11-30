@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Deploy a staged release; never edit panel wiring or boot/kernel settings.
+# Deploy a staged release; prepare onboard audio only when requested.
 set -Eeuo pipefail
 
 usage() {
   cat <<'EOF'
 Usage: sudo bash install.sh [--simulate | --hub75] [--config FILE] [--no-start]
-                           [--with-hub75 | --without-hub75]
+                           [--with-hub75 | --without-hub75] [--prepare-hub75-audio]
                            [--hotspot | --hotspot-on-reboot | --keep-network]
                            [--hotspot-interface wlan0] [--hotspot-ssid NAME]
                            [--hotspot-address 192.168.50.1/24]
@@ -14,6 +14,7 @@ Default: preserve the saved backend; a new installation uses simulator output.
 Native HUB75 support is built automatically on Raspberry Pi 4 Model B running
 Trixie ARM64, including simulator installations, so the UI can enable it later.
 --with-hub75 explicitly builds that support on the supported Pi target.
+--prepare-hub75-audio blocks and unloads the onboard audio module for HUB75.
 --without-hub75 skips it; an active HUB75 configuration always requires it.
 --hub75 requires a checked config with backend=hub75 and confirmed=true.
 --config supplies the initial configuration only; existing settings are kept.
@@ -35,6 +36,7 @@ TASK_START=1
 TASK_MODE_SET=0
 TASK_NATIVE_CHOICE=auto
 TASK_NATIVE_SET=0
+TASK_PREPARE_AUDIO=0
 TASK_NETWORK_MODE=boot
 TASK_NETWORK_SET=0
 TASK_HOTSPOT_OPTIONS=()
@@ -55,6 +57,7 @@ while (($#)); do
       TASK_INITIAL_CONFIG=$(realpath -- "$2")
       [[ -f "$TASK_INITIAL_CONFIG" ]] || { echo 'Configuration file not found.' >&2; exit 2; }
       shift 2 ;;
+    --prepare-hub75-audio) TASK_PREPARE_AUDIO=1; shift ;;
     --no-start) TASK_START=0; shift ;;
     --hotspot|--hotspot-on-reboot|--keep-network)
       ((TASK_NETWORK_SET == 0)) || { echo 'Choose one networking mode.' >&2; exit 2; }
@@ -507,6 +510,16 @@ ln -s -- "$TASK_RELEASE/app" "$TASK_ROOT/app.new-$$"
 mv -Tf -- "$TASK_ROOT/app.new-$$" "$TASK_ROOT/app"
 ln -s -- "$TASK_RELEASE/venv" "$TASK_ROOT/venv.new-$$"
 mv -Tf -- "$TASK_ROOT/venv.new-$$" "$TASK_ROOT/venv"
+if ((TASK_PREPARE_AUDIO == 1)); then
+  ((TASK_NATIVE == 1)) || { echo 'Audio preparation requires native HUB75 support.' >&2; exit 1; }
+  printf '%s\n' 'blacklist snd_bcm2835' 'install snd_bcm2835 /bin/false' > /etc/modprobe.d/lumigrid-hub75.conf
+  if [[ -d /sys/module/snd_bcm2835 ]]; then
+    modprobe -r snd_bcm2835 || { echo 'Stop any onboard audio users and retry the installer.' >&2; exit 1; }
+  fi
+  if command -v update-initramfs >/dev/null; then
+    update-initramfs -u
+  fi
+fi
 install -o root -g root -m 0644 "$TASK_RELEASE/app/systemd/lumigrid-matrix.service" "$TASK_UNIT"
 rm -f -- "$TASK_DROPIN"
 TASK_APPLY_UNITS_CHANGED=1
@@ -558,6 +571,15 @@ if [[ "$TASK_MODE" == hub75 ]]; then
   echo 'Panel refresh, scan pattern, colors and sensor readings still require physical validation.'
 fi
 
+if ((TASK_START == 1)); then
+  install -o root -g root -m 0644 "$TASK_ROOT/app/systemd/lumigrid-wifi-join.service" \
+    /etc/systemd/system/lumigrid-wifi-join.service
+  install -o root -g root -m 0644 "$TASK_ROOT/app/systemd/lumigrid-wifi-join.path" \
+    /etc/systemd/system/lumigrid-wifi-join.path
+  systemctl daemon-reload
+  systemctl enable --now lumigrid-wifi-join.path
+fi
+
 # Provision network access only after the app's downloads, build, activation and
 # health gate have succeeded. A network setup error must not roll back a healthy
 # display. No profile activation is performed inside the SSH process itself.
@@ -579,7 +601,7 @@ if [[ "$TASK_NETWORK_MODE" != keep ]]; then
   echo 'New hotspots and the initial web password use lumigrid1234! by default.'
   if [[ "$TASK_NETWORK_MODE" == now ]]; then
     systemd-run --quiet --collect --unit=lumigrid-hotspot-start --on-active=60s \
-      /usr/bin/systemctl restart lumigrid-hotspot.service
+      "$TASK_ROOT/venv/bin/python" -m lumigrid_matrix.hotspot activate
     echo 'Hotspot activation is scheduled in 60 seconds. Save the credentials now.'
     echo 'A Wi-Fi SSH connection on this radio will disconnect. Join the LumiGrid Wi-Fi network to reconnect.'
   else

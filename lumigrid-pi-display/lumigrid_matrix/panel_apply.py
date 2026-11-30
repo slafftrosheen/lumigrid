@@ -35,6 +35,7 @@ import uuid
 
 from .access import AccessCredentials, credentials_path
 from .config import AppConfig, PanelConfig, SensorConfig
+from .drivers import hub75_pulse_error
 
 SERVICE = "lumigrid-matrix.service"
 CONNECTION_FIELDS = ("backend", "i2c_bus", "address")
@@ -209,6 +210,8 @@ class PanelApplyCoordinator:
                 raise ApplyError("Saved settings changed; reload before applying")
             if config.panels.backend == "hub75" and not (caps["native_available"] and caps["board_supported"]):
                 raise ApplyError("HUB75 support is not installed for this Pi. Update the installation with native driver support first.")
+            if self.paths.config == ApplyPaths().config and (error := hub75_pulse_error(config.panels)):
+                raise ApplyError(error)
             request = {"operation": "apply_hardware", "job_id": str(uuid.uuid4()),
                        "revision": actual, "created_at": _stamp()}
             # Link a fully written temporary file exclusively: the path watcher
@@ -459,6 +462,8 @@ class PanelApplyWorker:
                 if job["revision"] != revision:
                     raise ApplyError("Saved settings changed before apply; reload and try again")
                 expected = _hardware(config)
+                if self.paths.config == ApplyPaths().config and (error := hub75_pulse_error(config.panels)):
+                    raise ApplyError(error)
                 if config.panels.backend == "hub75" and not all(self.native_capabilities()):
                     raise ApplyError("Compatible native HUB75 support is not installed for this Pi")
                 try:

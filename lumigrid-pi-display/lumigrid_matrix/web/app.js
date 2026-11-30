@@ -16,6 +16,7 @@
     restartRequired: false,
     network: null, lastKnownNetwork: null, networkError: '', networkStale: true,
     networkLoading: false, networkTimer: null, networkUrl: '', networkSsid: '',
+    wifiJoin: null, wifiJoining: false, wifiJoinNotice: '',
     networkInterfaceKey: null, diagnosticsBusy: false, previewProblem: '',
     panelOptions: null, panelOptionsLoading: false, panelOptionsError: '',
     panelState: null, panelStateLoading: false, panelStateTimer: null,
@@ -153,6 +154,72 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  const viewTitles = { overview: 'Overview', playlist: 'Scenes', hardware: 'Panels', network: 'Wi-Fi', settings: 'Settings' };
+
+  function activeView() {
+    const view = location.hash.slice(1);
+    return Object.hasOwn(viewTitles, view) ? view : 'overview';
+  }
+
+  function renderView() {
+    const view = activeView();
+    document.querySelectorAll('[data-view]').forEach((section) => { section.hidden = section.dataset.view !== view; });
+    document.querySelectorAll('.top-nav a').forEach((link) => {
+      if (link.hash === `#${view}`) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
+    setText('viewHeading', viewTitles[view]);
+    updateAvailability();
+  }
+
+  function revealField(field) {
+    const view = field.closest('[data-view]')?.dataset.view;
+    if (view && view !== activeView()) {
+      history.replaceState(null, '', `#${view}`);
+      renderView();
+    }
+  }
+
+  function renderWifiJoin() {
+    const join = state.wifiJoin;
+    const pending = ['queued', 'joining'].includes(join?.state);
+    $('wifiJoinFields').disabled = !state.connected || !join?.available || pending || state.wifiJoining;
+    const host = state.network?.hostname;
+    const fallback = state.networkUrl;
+    const link = $('wifiReconnectLink');
+    const localAddress = typeof host === 'string' && /^[a-z0-9-]+$/i.test(host)
+      ? `http://${host}.local:${location.port || 80}/#network` : '';
+    link.hidden = !pending || !localAddress;
+    if (localAddress) link.href = localAddress;
+    const next = 'If this page disconnects, join the new network. Open the dashboard using the link or find the Pi’s IP address on your router.'
+      + (fallback ? ` If joining fails, reconnect to the hotspot at ${fallback}.` : '');
+    setText('wifiJoinStatus', state.wifiJoinNotice || (pending ? next : join?.message)
+      || (join?.available ? 'Switching Wi-Fi disconnects devices on the controller hotspot.' : 'Wi-Fi joining is unavailable.'));
+  }
+
+  $('wifiJoinForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if ($('wifiJoinFields').disabled) return;
+    const credentials = { ssid: $('wifiSsid').value, password: $('wifiPassword').value, hidden: $('wifiHidden').checked };
+    state.wifiJoining = true;
+    state.wifiJoinNotice = '';
+    renderWifiJoin();
+    try {
+      state.wifiJoin = { ...state.wifiJoin, ...await request('/api/network/join', { method: 'POST', body: JSON.stringify(credentials) }) };
+      $('wifiPassword').value = '';
+    } catch (error) {
+      state.wifiJoinNotice = error.message;
+    } finally {
+      state.wifiJoining = false;
+      renderWifiJoin();
+    }
+  });
+
+  window.addEventListener('hashchange', () => {
+    renderView();
+    if (activeView() === 'network') refreshNetwork();
+  });
+
   function renderNetwork() {
     const current = state.network;
     const stale = state.networkStale || !state.connected;
@@ -251,6 +318,10 @@
     renderNetwork();
     try {
       const data = await request('/api/network');
+      if (activeView() === 'network' && !state.wifiJoining) {
+        try { state.wifiJoin = await request('/api/network/join'); }
+        catch (_) { state.wifiJoin = null; }
+      }
       state.network = data;
       state.networkError = '';
       state.networkStale = false;
@@ -579,7 +650,7 @@
     $('panelValidationWarnings').hidden = warnings.length === 0;
     const capabilities = state.panelOptions?.capabilities;
     const nativeMissing = state.draft.panels.backend === 'hub75' && capabilities && (!capabilities.native_available || !capabilities.board_supported);
-    setText('panelApplyHelp', !capabilities ? 'Checking whether this installation can apply panel settings…' : !capabilities.apply_available || nativeMissing ? capabilities.reason || 'This installation can preview and save settings, but managed hardware apply is unavailable.' : needsConfirmation ? 'Confirm the hardware settings above, then Save & apply. All edited settings are saved together.' : 'Saves all edited settings, restarts the display, then reconnects this page automatically.');
+    setText('panelApplyHelp', (currentValidation && state.panelValidation?.apply_blocker) || (!capabilities ? 'Checking whether this installation can apply panel settings…' : !capabilities.apply_available || nativeMissing ? capabilities.reason || 'This installation can preview and save settings, but managed hardware apply is unavailable.' : needsConfirmation ? 'Confirm the hardware settings above, then Save & apply. All edited settings are saved together.' : 'Saves all edited settings, restarts the display, then reconnects this page automatically.'));
     renderPanelApplyState();
   }
 
@@ -588,6 +659,7 @@
     const location = detail.find((item) => Array.isArray(item.loc))?.loc?.filter((item) => item !== 'body' && item !== 'config').join('.');
     const field = [...document.querySelectorAll('[data-path]')].find((item) => item.dataset.path === location);
     if (!field) return;
+    revealField(field);
     let parent = field.parentElement;
     while (parent) { if (parent.tagName === 'DETAILS') parent.open = true; parent = parent.parentElement; }
     field.setAttribute('aria-invalid', 'true');
@@ -768,6 +840,7 @@
     renderPanelReview();
     try {
       const validated = await validatePanels();
+      if (validated.apply_blocker) throw new ApiError(validated.apply_blocker);
       if (validated.confirmation_required) {
         state.panelApplyBusy = false;
         state.panelApplyPhase = '';
@@ -1258,6 +1331,8 @@
     $('importButton').disabled = !ready || !state.connected || editingBlocked;
     $('addSceneButton').disabled = !ready || editingBlocked || state.draft.scenes.length >= 32;
     $('addSceneButton').title = ready && state.draft.scenes.length >= 32 ? 'A playlist can contain up to 32 scenes' : 'Add a scene to the playlist';
+    $('saveBar').hidden = !state.dirty && !state.conflict;
+    renderWifiJoin();
     $('refreshNetworkButton').disabled = !state.connected || state.networkLoading;
     setText('refreshNetworkLabel', state.networkLoading ? 'Checking…' : 'Refresh');
     $('diagnosticsButton').disabled = !state.connected || state.diagnosticsBusy;
@@ -1592,6 +1667,7 @@
   function showInvalidField() {
     const invalid = $('configForm').querySelector('[data-path]:invalid,.scene-card input:invalid,.scene-card select:invalid,.scene-card textarea:invalid');
     if (!invalid) return false;
+    revealField(invalid);
     let node = invalid.parentElement;
     while (node) { if (node.tagName === 'DETAILS') node.open = true; node = node.parentElement; }
     invalid.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -1725,6 +1801,17 @@
   const endPlacementDrag = () => { state.placementDrag = null; };
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) $('placementCanvas').addEventListener(event, endPlacementDrag);
 
+  $('joyItPresetButton').addEventListener('click', () => {
+    if (!state.draft) return;
+    editPanelDraft((panels) => {
+      Object.assign(panels, {
+        rows: 64, cols: 64, chain_length: 1, parallel: 1, mapping: 'regular',
+        pixel_mapper: '', gpio_slowdown: 2, multiplexing: 0, row_address_type: 0,
+        scan_mode: 0, panel_type: '', rgb_sequence: 'RGB', confirmed: false,
+        pwm_bits: 7, pwm_lsb_nanoseconds: 130, pwm_dither_bits: 0, inverse_colors: false,
+      });
+    });
+  });
   document.querySelectorAll('[data-panel-preset]').forEach((button) => {
     button.addEventListener('click', () => {
       if (!state.draft) return;
@@ -2051,6 +2138,7 @@
     state.panelPreviewUrl = null;
     state.panelPreviewSignature = '';
   });
+  renderView();
   window.addEventListener('pageshow', (event) => {
     if (event.persisted) { state.networkStale = true; renderPanelReview(); pollStatus(); pollFrame(); pollNetwork(); pollPanelState(); queuePanelValidation(); }
   });

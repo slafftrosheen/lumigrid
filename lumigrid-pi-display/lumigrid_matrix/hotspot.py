@@ -134,6 +134,23 @@ def _execute(arguments: list[str], timeout: float) -> subprocess.CompletedProces
     return result
 
 
+PREFERRED_CLIENT = "wifi-client.json"
+
+
+def _preferred_client(manager, config):
+    """Try the saved client before the boot service falls back to its AP."""
+    try:
+        saved = manager._read(manager.directory / PREFERRED_CLIENT)
+        if saved is None:
+            return False
+        identifier = str(uuid.UUID(json.loads(saved)["uuid"]))
+        if manager._active_uuid(config.interface) != identifier:
+            manager._nm("connection", "up", "uuid", identifier, "ifname", config.interface, wait=30)
+        return manager._active_uuid(config.interface) == identifier
+    except (OSError, ValueError, TypeError, KeyError, HotspotError):
+        return False
+
+
 class HotspotManager:
     """Small dependency-injected controller; the production owner is always root."""
 
@@ -484,12 +501,14 @@ class HotspotManager:
             succeeded = False
         return succeeded
 
-    def activate(self) -> dict[str, object]:
+    def activate(self, *, prefer_client: bool = False) -> dict[str, object]:
         with self._lock():
             config = self._config()
             assert config is not None
             self._wait_for_device(config.interface)
             self._owned_profile(config)
+            if prefer_client and _preferred_client(self, config):
+                return {**config.public(), "active": False, "client_active": True}
             self._preflight(config)
             previous_uuid = self._active_uuid(config.interface)
             if previous_uuid == config.uuid:
@@ -574,6 +593,7 @@ def main(argv: list[str] | None = None) -> int:
     prepare.add_argument("--ssid", help="SSID; default LumiGrid-<stable suffix>, or preserve existing")
     prepare.add_argument("--address", help="private IPv4 host /24; default 192.168.50.1/24, or preserve existing")
     subparsers.add_parser("activate", help="activate AP; this disconnects client Wi-Fi on the selected radio")
+    subparsers.add_parser("boot", help="restore saved client Wi-Fi or start the AP")
     subparsers.add_parser("disable", help="disable boot/timer activation and stop only the managed AP")
     subparsers.add_parser("credentials", help="explicitly print the private Wi-Fi password to this local terminal")
     subparsers.add_parser("status", help="print observed status without secrets")
@@ -582,6 +602,8 @@ def main(argv: list[str] | None = None) -> int:
         manager = HotspotManager()
         if args.command == "prepare":
             result = manager.prepare(interface=args.interface, ssid=args.ssid, address=args.address)
+        elif args.command == "boot":
+            result = manager.activate(prefer_client=True)
         else:
             result = getattr(manager, args.command)()
     except HotspotError as exc:

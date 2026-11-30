@@ -213,18 +213,34 @@ class MatrixDriverTests(unittest.TestCase):
         output.close()
 
     def test_unpatched_binding_is_rejected_before_gpio_or_identity_changes(self):
-        class UnpatchedOptions(FakeOptions):
-            def __getattribute__(self, name):
-                if name == "disable_busy_waiting":
-                    raise AttributeError(name)
-                return super().__getattribute__(name)
+        fields = {name: value for name, value in vars(FakeOptions).items()
+                  if not name.startswith("__") and name != "disable_busy_waiting"}
         module = self.native()
-        module.RGBMatrixOptions = UnpatchedOptions
+        module.RGBMatrixOptions = type("UnpatchedOptions", (), fields)
         with self.assertRaisesRegex(HardwareError, "disable_busy_waiting"):
             Hub75Output(self.panel, 25, "lumigrid", matrix_module=module,
                         identity=self.identity, account_lookup=lambda user: self.account)
         self.assertEqual(self.created, [])
         self.assertIsNone(self.identity.groups)
+
+    def test_native_options_are_written_without_reading_uninitialized_properties(self):
+        class NativeOptions(FakeOptions):
+            @property
+            def pixel_mapper_config(self):
+                if "_pixel_mapper" not in vars(self):
+                    raise AssertionError("Native pointer has not been initialized")
+                return self._pixel_mapper
+
+            @pixel_mapper_config.setter
+            def pixel_mapper_config(self, value):
+                self._pixel_mapper = value
+
+        module = self.native()
+        module.RGBMatrixOptions = NativeOptions
+        output = Hub75Output(self.panel, 25, "lumigrid", matrix_module=module,
+                             identity=self.identity, account_lookup=lambda user: self.account)
+        self.assertEqual(self.created[-1].options.pixel_mapper_config, "")
+        output.close()
 
     def test_driver_and_simulator_delegate_dimensions_to_shared_geometry(self):
         with patch("lumigrid_matrix.drivers.panel_geometry", return_value=(96, 160)):
