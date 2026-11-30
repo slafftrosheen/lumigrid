@@ -256,7 +256,14 @@ class SHT2xSensor:
                 raise SensorReadError("smbus2 is required for the SHT2x sensor") from exc
             self._bus_factory = self._bus_factory or SMBus
             self._messages = self._messages or i2c_msg
-        self._bus = self._bus_factory(self._bus_number)
+        try:
+            self._bus = self._bus_factory(self._bus_number)
+        except FileNotFoundError as exc:
+            device = f"/dev/i2c-{self._bus_number}"
+            setup = "Check that the configured I²C bus is enabled."
+            if self._bus_number == 1:
+                setup = "On Raspberry Pi OS, enable I²C in sudo raspi-config and reboot if needed."
+            raise SensorReadError(f"SHT2x I²C device {device} is missing. {setup}") from exc
         self._bus.write_byte(self._address, 0xFE)
         self._sleep(0.020)
 

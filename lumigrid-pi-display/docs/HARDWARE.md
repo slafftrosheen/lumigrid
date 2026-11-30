@@ -132,12 +132,16 @@ Edit that file and ensure the effective settings include:
 dtparam=audio=off
 ```
 
-If a confirmed I²C SHT2x probe is connected, enable the I²C interface in
-`sudo raspi-config`, or set its documented boot parameter:
+If a confirmed I²C SHT2x probe is connected to GPIO2/3 and LumiGrid reports
+that `/dev/i2c-1` is missing, enable the interface in `sudo raspi-config`
+under **Interface Options → I2C**, or run:
 
-```ini
-dtparam=i2c_arm=on
+```sh
+sudo raspi-config nonint do_i2c 0
 ```
+
+This sets `dtparam=i2c_arm=on` and configures the `i2c-dev` module for boot.
+Once `/dev/i2c-1` appears, LumiGrid retries the sensor on its next poll.
 
 For the recorded regular/direct-addressing profile with 64-row panels, leave
 both the GPIO serial console and serial port disabled in `raspi-config`;

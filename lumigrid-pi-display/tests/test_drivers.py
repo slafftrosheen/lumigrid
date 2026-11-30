@@ -382,6 +382,28 @@ class SensorDriverTests(unittest.TestCase):
             sensor.read()
         self.assertTrue(bus.closed)
 
+    def test_missing_bus_reports_setup_and_retries_next_poll(self):
+        attempts = []
+        bus = FakeBus()
+
+        def open_bus(bus_number):
+            attempts.append(bus_number)
+            if len(attempts) == 1:
+                raise FileNotFoundError("/dev/i2c-1")
+            return bus
+
+        sensor = SHT2xSensor(
+            SensorConfig(backend="sht2x"),
+            bus_factory=open_bus,
+            message_factory=FakeMessages,
+            sleep=lambda _: None,
+        )
+        with self.assertRaisesRegex(SensorReadError, r"/dev/i2c-1.*raspi-config"):
+            sensor.read()
+        self.assertAlmostEqual(sensor.read()[0], 24.686401367187493)
+        self.assertEqual(attempts, [1, 1])
+        sensor.close()
+
     def test_disconnect_has_no_demo_fallback(self):
         bus = FakeBus(read_error=True)
         sensor = self.sensor(bus)
