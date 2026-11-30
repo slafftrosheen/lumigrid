@@ -1,0 +1,7 @@
+polkit.addRule(function(action, subject) {
+    if (subject.user === "lumigrid" &&
+        (action.id === "org.freedesktop.timedate1.set-time" ||
+         action.id === "org.freedesktop.timedate1.set-ntp")) {
+        return polkit.Result.YES;
+    }
+});

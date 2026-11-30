@@ -30,6 +30,10 @@ Once the client connection has internet access, disable the LumiGrid hotspot
 and its boot service. NetworkManager can then reconnect the client profile at
 boot.
 
+While offline, open **Settings → Pi clock** in the dashboard and enter a
+date and time in your browser's time zone. **Set Pi time** pauses automatic
+sync. Use **Resume automatic sync** once the Pi can reach a time server.
+
 ```bash
 sudo nmcli connection modify id 'SAVED_PROFILE' connection.autoconnect yes
 sudo /opt/lumigrid-matrix/venv/bin/python -m lumigrid_matrix.hotspot disable

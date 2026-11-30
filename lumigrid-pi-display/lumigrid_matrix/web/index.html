@@ -26,7 +26,7 @@
     <section id="restartNotice" class="notice notice-warning" role="status" hidden><div><strong id="restartTitle">Saved setup is waiting to be applied</strong><p id="restartDetail">The preview and output still use the active hardware settings. Open Panel setup to review and apply the saved changes.</p></div><span id="restartTag" class="notice-tag">RESTART NEEDED</span></section>
     <section id="outputNotice" class="notice notice-error" role="status" hidden><div><strong>Output needs attention</strong><p id="outputDetail"></p></div></section>
     <section id="warningNotice" class="notice notice-warning" role="status" hidden><div><strong>Device notice</strong><p id="warningDetail"></p></div></section>
-    <section id="clockNotice" class="notice notice-warning" role="status" hidden><div><strong>Check the display clock</strong><p id="clockDetail"></p></div></section>
+    <section id="clockNotice" class="notice notice-warning" role="status" hidden><div><strong>Check the display clock</strong><p id="clockDetail"></p><a href="#settings">Open clock settings</a></div></section>
 
     <section data-view="overview" class="preview-card" aria-labelledby="previewHeading">
       <div class="section-heading preview-heading"><div><h2 id="previewHeading">Live display</h2></div><div class="preview-options"><label class="inline-check"><input id="showGrid" type="checkbox" checked><span id="panelGridLabel">Panel boundaries</span></label><span id="resolution" class="mono subdued">— × — px</span></div></div>
@@ -215,6 +215,21 @@
       <div data-view="settings" class="config-tools" hidden><div><button id="exportButton" class="text-button" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>Export settings</button><button id="importButton" class="text-button" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 16v5h16v-5"/></svg>Import settings</button><button id="diagnosticsButton" class="text-button" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H5v18h14V8ZM14 3v5h5M8 12h8M8 16h5"/></svg><span id="diagnosticsLabel">Download diagnostics</span></button><input id="importFile" class="visually-hidden" type="file" accept="application/json,.json" tabindex="-1" aria-label="Import settings JSON file"></div><span id="revisionLabel" class="mono subdued">Configuration not loaded</span></div>
       <div id="saveBar" class="save-bar" hidden><div class="save-state"><span id="saveDot" class="save-dot"></span><div><strong id="saveTitle">Waiting for configuration</strong><span id="saveDescription">The controller connects automatically.</span></div></div><div class="save-actions"><button id="reloadButton" class="button button-quiet" type="button" disabled>Reload saved</button><button id="saveButton" class="button button-primary" type="submit" disabled>Save changes<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></button></div></div>
     </form>
+    <section data-view="settings" hidden class="panel" aria-labelledby="manualClockHeading">
+      <div class="section-heading"><h2 id="manualClockHeading">Pi clock</h2></div>
+      <form id="manualClockForm">
+        <div class="field">
+          <label for="manualClock">Date and time</label>
+          <input id="manualClock" type="datetime-local" step="1" min="2000-01-01T00:00" max="2099-12-31T23:59:59" required aria-describedby="manualClockHelp">
+          <span id="manualClockHelp" class="field-help">Enter the time in your browser’s time zone. Setting the clock pauses automatic time sync on the Pi.</span>
+        </div>
+        <div class="button-row">
+          <button id="setClockButton" class="button button-primary" type="submit">Set Pi time</button>
+          <button id="syncClockButton" class="button button-secondary" type="button">Resume automatic sync</button>
+        </div>
+        <p id="manualClockStatus" class="field-help" role="status"></p>
+      </form>
+    </section>
     <footer class="page-footer"><span>LumiGrid Matrix</span><span>Hosted on your Raspberry Pi · Works on your local network</span><span id="uptime" class="mono">Uptime —</span></footer>
   </main>
 

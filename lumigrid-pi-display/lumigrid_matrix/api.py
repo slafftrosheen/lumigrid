@@ -8,6 +8,7 @@ import io
 import os
 from pathlib import Path
 import platform
+import subprocess
 import threading
 import time
 from typing import Annotated, Literal
@@ -19,7 +20,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
-from . import __version__, wifi_join
+from . import __version__, system_clock, wifi_join
 from .access import AccessCredentials, TOKEN_PATTERN, credentials_path
 from .config import AppConfig, ConfigConflict, ConfigStore
 from .drivers import hub75_pulse_error
@@ -84,6 +85,11 @@ class AccessChange(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     token: Annotated[str | None, Field(pattern=TOKEN_PATTERN)] = None
     password: Annotated[str | None, Field(min_length=12, max_length=256)] = None
+
+
+class ClockUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    unix_seconds: Annotated[int, Field(ge=946684800, lt=4102444800)] | None
 
 
 class ConfigUpdate(BaseModel):
@@ -245,6 +251,14 @@ def create_app(runtime: MatrixRuntime, store: ConfigStore, *, token: str | None,
     @app.get("/api/status", dependencies=protected)
     def status():
         return runtime.status()
+
+    @app.post("/api/clock", dependencies=protected)
+    def update_clock(change: ClockUpdate):
+        try:
+            system_clock.set_clock(change.unix_seconds)
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise HTTPException(503, "Could not change the Pi clock or its automatic sync setting.") from exc
+        return {"automatic": change.unix_seconds is None}
 
     @app.get("/api/network", dependencies=protected)
     def network_status():

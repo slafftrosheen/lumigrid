@@ -1904,6 +1904,38 @@
     $('panelCols').focus();
   });
 
+  async function updatePiClock(unixSeconds) {
+    const setButton = $('setClockButton');
+    const syncButton = $('syncClockButton');
+    setButton.disabled = true;
+    syncButton.disabled = true;
+    setText('manualClockStatus', 'Updating the Pi clock…');
+    try {
+      const result = await request('/api/clock', {
+        method: 'POST', body: JSON.stringify({ unix_seconds: unixSeconds }),
+      });
+      setText('manualClockStatus', result.automatic ? 'Automatic time sync enabled.' : 'Pi time set. Automatic sync is paused.');
+    } catch (error) {
+      setText('manualClockStatus', error.message);
+    } finally {
+      setButton.disabled = false;
+      syncButton.disabled = false;
+    }
+  }
+
+  $('manualClockForm').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const field = $('manualClock');
+    const instant = new Date(field.value);
+    const local = new Date(instant.getTime() - instant.getTimezoneOffset() * 60000);
+    if (!Number.isFinite(local.getTime()) || local.toISOString().slice(0, field.value.length) !== field.value) {
+      setText('manualClockStatus', 'Enter a valid date and time in your time zone.');
+      return;
+    }
+    updatePiClock(Math.floor(instant.getTime() / 1000));
+  });
+  $('syncClockButton').addEventListener('click', () => updatePiClock(null));
+
   $('configForm').addEventListener('submit', saveConfiguration);
   $('configForm').addEventListener('input', (event) => {
     const field = event.target;

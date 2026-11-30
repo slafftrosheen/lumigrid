@@ -341,7 +341,7 @@ rm -f -- "$TASK_CONTROL_DIR/capabilities.json"
 
 if command -v apt-get >/dev/null; then
   apt-get update
-  TASK_PACKAGES=(python3 python3-venv fonts-dejavu-core ca-certificates curl)
+  TASK_PACKAGES=(python3 python3-venv fonts-dejavu-core ca-certificates curl polkitd)
   ((TASK_NATIVE == 0)) || TASK_PACKAGES+=(python3-dev git build-essential cmake ninja-build cython3)
   [[ "$TASK_NETWORK_MODE" == keep ]] || TASK_PACKAGES+=(network-manager dnsmasq-base iw)
   apt-get install -y "${TASK_PACKAGES[@]}"
@@ -579,6 +579,9 @@ if ((TASK_START == 1)); then
   systemctl daemon-reload
   systemctl enable --now lumigrid-wifi-join.path
 fi
+
+install -D -o root -g root -m 0644 "$TASK_ROOT/app/polkit/49-lumigrid-clock.rules" \
+  /etc/polkit-1/rules.d/49-lumigrid-clock.rules
 
 # Provision network access only after the app's downloads, build, activation and
 # health gate have succeeded. A network setup error must not roll back a healthy

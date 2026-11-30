@@ -52,6 +52,7 @@ rm -f -- /var/lib/lumigrid-matrix-control/capabilities.json
 rm -f -- /var/lib/lumigrid-matrix/panel-apply-request.json
 systemctl disable --now lumigrid-matrix.service 2>/dev/null || true
 rm -f -- /etc/systemd/system/lumigrid-matrix.service
+rm -f -- /etc/polkit-1/rules.d/49-lumigrid-clock.rules
 rm -f -- /etc/systemd/system/lumigrid-matrix.service.d/10-hardware.conf
 rmdir /etc/systemd/system/lumigrid-matrix.service.d 2>/dev/null || true
 systemctl daemon-reload

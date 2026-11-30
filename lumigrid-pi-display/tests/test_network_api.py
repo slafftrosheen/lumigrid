@@ -60,6 +60,21 @@ class NetworkApiTests(unittest.TestCase):
             self.assertEqual(response.headers["cache-control"], "no-store")
         self.assertEqual(self.network.calls, 0)
 
+    def test_clock_changes_require_authentication_and_explicit_valid_input(self):
+        endpoint = "/api/clock"
+        timestamp = 1796036400
+        with patch("lumigrid_matrix.system_clock.set_clock") as set_clock:
+            self.assertEqual(self.client.post(endpoint, json={"unix_seconds": timestamp}).status_code, 401)
+            for invalid in ({}, {"unix_seconds": str(timestamp)}, {"unix_seconds": 0}):
+                self.assertEqual(self.client.post(endpoint, json=invalid, headers=self.auth).status_code, 422)
+            set_clock.assert_not_called()
+            result = self.client.post(endpoint, json={"unix_seconds": timestamp}, headers=self.auth)
+            self.assertEqual(result.json(), {"automatic": False})
+            set_clock.assert_called_once_with(timestamp)
+            result = self.client.post(endpoint, json={"unix_seconds": None}, headers=self.auth)
+            self.assertEqual(result.json(), {"automatic": True})
+            set_clock.assert_called_with(None)
+
     def test_wifi_join_requires_authentication_and_does_not_echo_credentials(self):
         endpoint = "/api/network/join"
         credentials = {"ssid": "Workshop", "password": "test-secret-password", "hidden": True}
