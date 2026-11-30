@@ -39,6 +39,11 @@ class WifiJoinRequest(BaseModel):
     hidden: bool = False
 
 
+class NetworkModeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    mode: Literal["wifi", "hotspot"]
+
+
 MAX_REQUEST_BYTES = 64 * 1024
 WEB = Path(__file__).with_name("web")
 
@@ -284,6 +289,18 @@ def create_app(runtime: MatrixRuntime, store: ConfigStore, *, token: str | None,
         except OSError as exc:
             raise HTTPException(503, "The Wi-Fi switch could not be queued.") from exc
         return {"state": "queued"}
+
+    @app.post("/api/network/mode", dependencies=protected, status_code=202)
+    def switch_network_mode(request: NetworkModeRequest):
+        if not network.status()["hotspot"]["configured"]:
+            raise HTTPException(409, "Configure the managed hotspot before switching network mode.")
+        try:
+            wifi_join.queue_mode(request.mode)
+        except ApplyError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except OSError as exc:
+            raise HTTPException(503, "The network switch could not be queued.") from exc
+        return {"state": "queued", "mode": request.mode}
 
     @app.get("/api/panels/options", dependencies=protected)
     def hardware_options():

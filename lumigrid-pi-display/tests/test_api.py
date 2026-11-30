@@ -50,6 +50,22 @@ class ApiTests(unittest.TestCase):
         stack.enter_context(patch("lumigrid_matrix.api.os.geteuid", return_value=1000))
         self.client = stack.enter_context(TestClient(self.app))
 
+    def test_network_mode_requires_authentication_and_queues_both_modes(self):
+        path = "/api/network/mode"
+        with (
+            patch("lumigrid_matrix.api.NetworkMonitor.status", return_value={"hotspot": {"configured": True}}),
+            patch("lumigrid_matrix.api.wifi_join.queue_mode") as queue_mode,
+        ):
+            self.assertEqual(self.client.post(path, json={"mode": "wifi"}).status_code, 401)
+            self.assertEqual(self.client.post(path, json={"mode": "other"}, headers=self.auth).status_code, 422)
+            queue_mode.assert_not_called()
+            for mode in ("hotspot", "wifi"):
+                response = self.client.post(path, json={"mode": mode}, headers=self.auth)
+                self.assertEqual(response.status_code, 202)
+                self.assertEqual(response.json(), {"state": "queued", "mode": mode})
+                queue_mode.assert_called_once_with(mode)
+                queue_mode.reset_mock()
+
     def test_dashboard_credentials_can_be_changed_and_persisted(self):
         path = "/api/access"
         new_token = "updated-matrix-token-000000000000"

@@ -1,5 +1,5 @@
 [Unit]
-Description=Join a Wi-Fi network requested by LumiGrid
+Description=Switch the network mode requested by LumiGrid
 After=NetworkManager.service lumigrid-hotspot.service
 ConditionPathExists=/var/lib/lumigrid-matrix/wifi-join-request.json
 
@@ -7,7 +7,7 @@ ConditionPathExists=/var/lib/lumigrid-matrix/wifi-join-request.json
 Type=oneshot
 WorkingDirectory=/opt/lumigrid-matrix/app
 ExecStart=/opt/lumigrid-matrix/venv/bin/python -m lumigrid_matrix.wifi_join
-TimeoutStartSec=150
+TimeoutStartSec=240
 UMask=0077
 NoNewPrivileges=true
 PrivateTmp=true

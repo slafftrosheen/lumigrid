@@ -106,7 +106,7 @@ def keyfile(config: HotspotConfig, *, autoconnect: bool = False) -> bytes:
         "[connection]\n"
         f"id={PROFILE_NAME}\nuuid={config.uuid}\ntype=wifi\n"
         f"interface-name={config.interface}\nautoconnect={'true' if autoconnect else 'false'}\n"
-        "autoconnect-priority=999\nautoconnect-retries=0\n"
+        "autoconnect-priority=-999\nautoconnect-retries=0\n"
         "\n[wifi]\n"
         f"ssid={config.ssid}\nmode=ap\nband=bg\nchannel=6\npowersave=2\nhidden=false\n"
         "\n[wifi-security]\n"
@@ -149,6 +149,43 @@ def _preferred_client(manager, config):
         return manager._active_uuid(config.interface) == identifier
     except (OSError, ValueError, TypeError, KeyError, HotspotError):
         return False
+
+
+def _known_client(manager, config):
+    """Keep an active client, then try saved infrastructure profiles."""
+    active = manager._active_uuid(config.interface)
+    if active and active != config.uuid:
+        state = manager._nm("--get-values", "GENERAL.STATE", "device", "show", config.interface)
+        if state.split()[:1] == ["100"] and re.search(
+            r"^\s*type\s+managed\s*$", manager._device_info(config.interface), re.MULTILINE,
+        ):
+            return True
+    if _preferred_client(manager, config):
+        return True
+
+    profiles = manager._nm("--get-values", "UUID,TYPE", "connection", "show")
+    deadline = manager.monotonic() + 60
+    for line in profiles.splitlines():
+        identifier, _, kind = line.partition(":")
+        if kind not in ("wifi", "802-11-wireless") or identifier == config.uuid:
+            continue
+        remaining = int(deadline - manager.monotonic())
+        if remaining < 1:
+            break
+        try:
+            identifier = str(uuid.UUID(identifier))
+            mode, interface = manager._nm(
+                "--get-values", "802-11-wireless.mode,connection.interface-name",
+                "connection", "show", "uuid", identifier,
+            ).splitlines()
+            if mode not in ("", "--", "infrastructure") or interface not in ("", "--", config.interface):
+                continue
+            manager._nm("connection", "up", "uuid", identifier, "ifname", config.interface, wait=min(20, remaining))
+            if manager._active_uuid(config.interface) == identifier:
+                return True
+        except (ValueError, HotspotError):
+            continue
+    return False
 
 
 class HotspotManager:
@@ -496,10 +533,14 @@ class HotspotManager:
                 succeeded = self._active_uuid(config.interface) == previous_uuid and succeeded
                 if previous_uuid == config.uuid:
                     self._verify_active(config)
-                    self._nm("connection", "modify", "uuid", config.uuid, "connection.autoconnect", "yes")
+                    self._enable_fallback(config)
         except HotspotError:
             succeeded = False
         return succeeded
+
+    def _enable_fallback(self, config: HotspotConfig) -> None:
+        self._nm("connection", "modify", "uuid", config.uuid, "connection.autoconnect-priority", "-999",
+                 "connection.autoconnect", "yes")
 
     def activate(self, *, prefer_client: bool = False) -> dict[str, object]:
         with self._lock():
@@ -507,7 +548,12 @@ class HotspotManager:
             assert config is not None
             self._wait_for_device(config.interface)
             self._owned_profile(config)
-            if prefer_client and _preferred_client(self, config):
+            if prefer_client and _known_client(self, config):
+                if not self.profile_path.exists():
+                    self._preflight(config)
+                    self._write(self.profile_path, keyfile(config))
+                    self._nm("connection", "load", str(self.profile_path))
+                self._enable_fallback(config)
                 return {**config.public(), "active": False, "client_active": True}
             self._preflight(config)
             previous_uuid = self._active_uuid(config.interface)
@@ -519,7 +565,7 @@ class HotspotManager:
                 else:
                     # An idempotent boot/retry must not reconnect an already
                     # healthy AP and disconnect its SSH/browser clients.
-                    self._nm("connection", "modify", "uuid", config.uuid, "connection.autoconnect", "yes")
+                    self._enable_fallback(config)
                     self._write_public(config)
                     return {**config.public(), "active": True}
             try:
@@ -527,7 +573,7 @@ class HotspotManager:
                 self._nm("connection", "load", str(self.profile_path))
                 self._nm("connection", "up", "uuid", config.uuid, "ifname", config.interface, wait=30)
                 self._verify_active(config)
-                self._nm("connection", "modify", "uuid", config.uuid, "connection.autoconnect", "yes")
+                self._enable_fallback(config)
                 self._write_public(config)
             except (HotspotError, OSError):
                 restored = self._rollback(config, previous_uuid)

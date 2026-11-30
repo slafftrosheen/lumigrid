@@ -183,36 +183,47 @@
   function renderWifiJoin() {
     const join = state.wifiJoin;
     const pending = ['queued', 'joining'].includes(join?.state);
-    $('wifiJoinFields').disabled = !state.connected || !join?.available || pending || state.wifiJoining;
+    const disabled = !state.connected || !join?.available || pending || state.wifiJoining;
+    $('wifiJoinFields').disabled = disabled;
+    $('useWifiButton').disabled = disabled;
+    $('useHotspotButton').disabled = disabled || (!state.networkStale && state.network?.hotspot?.state === 'active');
     const host = state.network?.hostname;
     const fallback = state.networkUrl;
     const link = $('wifiReconnectLink');
     const localAddress = typeof host === 'string' && /^[a-z0-9-]+$/i.test(host)
       ? `http://${host}.local:${location.port || 80}/#network` : '';
-    link.hidden = !pending || !localAddress;
-    if (localAddress) link.href = localAddress;
+    const switchingToHotspot = join?.mode === 'hotspot';
+    const destination = switchingToHotspot ? fallback : localAddress;
+    link.hidden = !pending || !destination;
+    if (destination) link.href = destination;
+    link.textContent = switchingToHotspot ? 'Open dashboard on the hotspot' : 'Open dashboard on Wi-Fi';
     const next = 'If this page disconnects, join the new network. Open the dashboard using the link or find the Pi’s IP address on your router.'
       + (fallback ? ` If joining fails, reconnect to the hotspot at ${fallback}.` : '');
-    setText('wifiJoinStatus', state.wifiJoinNotice || (pending ? next : join?.message)
+    setText('wifiJoinStatus', state.wifiJoinNotice || (pending ? (switchingToHotspot ? 'Join the controller hotspot and open its dashboard address.' : next) : join?.message)
       || (join?.available ? 'Switching Wi-Fi disconnects devices on the controller hotspot.' : 'Wi-Fi joining is unavailable.'));
   }
 
-  $('wifiJoinForm').addEventListener('submit', async (event) => {
-    event.preventDefault();
-    if ($('wifiJoinFields').disabled) return;
-    const credentials = { ssid: $('wifiSsid').value, password: $('wifiPassword').value, hidden: $('wifiHidden').checked };
+  async function switchNetwork(path, body) {
     state.wifiJoining = true;
     state.wifiJoinNotice = '';
     renderWifiJoin();
     try {
-      state.wifiJoin = { ...state.wifiJoin, ...await request('/api/network/join', { method: 'POST', body: JSON.stringify(credentials) }) };
-      $('wifiPassword').value = '';
+      state.wifiJoin = { available: state.wifiJoin?.available, ...await request(path, { method: 'POST', body: JSON.stringify(body) }) };
+      if (path === '/api/network/join') $('wifiPassword').value = '';
     } catch (error) {
       state.wifiJoinNotice = error.message;
     } finally {
       state.wifiJoining = false;
       renderWifiJoin();
     }
+  }
+
+  $('useWifiButton').addEventListener('click', () => switchNetwork('/api/network/mode', { mode: 'wifi' }));
+  $('useHotspotButton').addEventListener('click', () => switchNetwork('/api/network/mode', { mode: 'hotspot' }));
+  $('wifiJoinForm').addEventListener('submit', (event) => {
+    event.preventDefault();
+    if ($('wifiJoinFields').disabled) return;
+    switchNetwork('/api/network/join', { ssid: $('wifiSsid').value, password: $('wifiPassword').value, hidden: $('wifiHidden').checked });
   });
 
   window.addEventListener('hashchange', () => {
@@ -249,7 +260,7 @@
       issue = current.error || 'The Pi cannot report its network state right now. Display controls still work through your current connection.';
       if (retained) issue += ' Last known connection details are shown.';
     } else if (current?.hotspot?.state === 'active') {
-      label = 'Broadcasting';
+      label = 'Hotspot active';
       stateClass = 'active';
     } else if (current?.hotspot?.state === 'inactive') {
       label = 'Hotspot inactive';
@@ -264,7 +275,7 @@
     $('networkIssue').hidden = !issue;
     setText('networkSecurity', hotspot.security === 'WPA2-Personal' ? 'Password protected · WPA2' : state.networkSsid ? 'Protection not reported' : 'Network protection appears after setup.');
     setText('networkAddressHelp', retained || stale ? 'Last received address. Reconnect and refresh to verify availability.' : 'Open this address after joining the display’s Wi-Fi.');
-    const bootState = hotspot.boot_enabled === true ? 'Starts automatically with the Pi' : hotspot.boot_enabled === false ? 'Automatic hotspot start is off' : 'Automatic start status unavailable';
+    const bootState = hotspot.boot_enabled === true ? 'Starts at boot when saved Wi-Fi is unavailable' : hotspot.boot_enabled === false ? 'Automatic hotspot start is off' : 'Automatic start status unavailable';
     setText('networkBootState', hotspot.configured ? `${retained ? 'Last known: ' : ''}${bootState}` : hotspot.state === 'not_configured' ? 'Direct Wi-Fi setup required' : display ? 'Automatic start status unavailable' : 'Waiting for network details');
     const checked = display?.checked_at ? new Date(display.checked_at) : null;
     setText('networkChecked', checked && Number.isFinite(checked.getTime()) ? `${retained ? 'Last known check' : 'Checked'} ${checked.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Not checked yet');
@@ -319,7 +330,10 @@
     try {
       const data = await request('/api/network');
       if (activeView() === 'network' && !state.wifiJoining) {
-        try { state.wifiJoin = await request('/api/network/join'); }
+        try {
+          const join = await request('/api/network/join');
+          if (!state.wifiJoining) state.wifiJoin = { mode: state.wifiJoin?.mode, ...join };
+        }
         catch (_) { state.wifiJoin = null; }
       }
       state.network = data;

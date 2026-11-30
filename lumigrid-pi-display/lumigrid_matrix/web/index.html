@@ -38,7 +38,12 @@
     <div data-view="overview" class="telemetry-row" aria-label="Device readings"><div class="telemetry"><span class="metric-icon temperature-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 14.5V5a3 3 0 0 1 6 0v9.5a5 5 0 1 1-6 0ZM12 8v10"/></svg></span><div><span class="metric-label">Temperature</span><strong id="temperatureValue">—<small> °C</small></strong></div><span id="temperatureState" class="metric-note">No reading yet</span></div><div class="telemetry"><span class="metric-icon humidity-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2c-3 4-7 8-7 12a7 7 0 0 0 14 0c0-4-4-8-7-12Z"/></svg></span><div><span class="metric-label">Humidity</span><strong id="humidityValue">—<small> %</small></strong></div><span id="humidityState" class="metric-note">No reading yet</span></div><div class="telemetry"><span class="metric-icon output-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/><circle cx="12" cy="12" r="4"/></svg></span><div><span class="metric-label">Active brightness</span><strong id="activeBrightness">—<small> %</small></strong></div><span id="outputState" class="metric-note">Waiting for device</span></div></div>
 
     <section id="network" data-view="network" hidden class="panel network-panel" aria-labelledby="networkHeading">
-      <div class="section-heading"><div><h2 id="networkHeading">Join your network</h2></div><span id="networkState" class="network-state"><span class="status-dot" aria-hidden="true"></span><span id="networkStateLabel">Waiting for device</span></span></div>
+      <div class="section-heading"><div><h2 id="networkHeading">Network mode</h2></div><span id="networkState" class="network-state"><span class="status-dot" aria-hidden="true"></span><span id="networkStateLabel">Waiting for device</span></span></div>
+      <div class="wifi-join-actions" role="group" aria-label="Network mode">
+        <button id="useWifiButton" class="button button-secondary" type="button" disabled>Use saved Wi-Fi</button>
+        <button id="useHotspotButton" class="button button-secondary" type="button" disabled>Use hotspot</button>
+      </div>
+      <p class="field-help">Switching may disconnect this page. If saved Wi-Fi is unavailable, the hotspot starts automatically.</p>
       <form id="wifiJoinForm" class="wifi-join-form">
         <p class="section-help">Use a WPA2-Personal network. Keep the hotspot address handy in case the switch fails.</p>
         <fieldset id="wifiJoinFields" disabled>

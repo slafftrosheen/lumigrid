@@ -57,6 +57,10 @@ class NetworkManagerFake:
             if args[:1] == ["--get-values"]:
                 if args[1] == "GENERAL.STATE":
                     code, result = self.readiness_results.pop(0) if self.readiness_results else self.device_state
+                elif args[1] == "UUID,TYPE":
+                    result = "\n".join(f"{identity}:802-11-wireless" for identity in self.profiles)
+                elif args[1] == "802-11-wireless.mode,connection.interface-name":
+                    result = "infrastructure\nwlan0"
                 else:
                     result = self.active or "--" if args[1] == "GENERAL.CON-UUID" else self.capabilities
             elif args[:2] == ["radio", "wifi"]:
@@ -147,6 +151,37 @@ class HotspotTests(unittest.TestCase):
 
     def private(self):
         return json.loads(self.manager.private_path.read_text())
+
+    def test_boot_keeps_active_wifi_and_enables_hotspot_fallback(self):
+        self.manager.prepare()
+        self.network.device_state = (0, "100 (connected)")
+
+        result = self.manager.activate(prefer_client=True)
+
+        self.assertTrue(result["client_active"])
+        self.assertEqual(self.network.active, CLIENT_UUID)
+        profile = self.network.read_profile()["connection"]
+        self.assertEqual(profile["autoconnect"], "yes")
+        self.assertEqual(profile["autoconnect-priority"], "-999")
+
+    def test_switch_to_known_wifi_from_hotspot(self):
+        self.manager.prepare()
+        self.manager.activate()
+
+        result = self.manager.activate(prefer_client=True)
+
+        self.assertTrue(result["client_active"])
+        self.assertEqual(self.network.active, CLIENT_UUID)
+
+    def test_unreachable_saved_wifi_falls_back_to_hotspot(self):
+        self.manager.prepare()
+        self.network.active = None
+        self.network.fail_restore = True
+
+        result = self.manager.activate(prefer_client=True)
+
+        self.assertTrue(result["active"])
+        self.assertEqual(self.network.active, self.network.hotspot_uuid)
 
     def test_prepare_stages_secure_wpa2_profile_without_switching_wifi(self):
         result = self.manager.prepare()
@@ -313,7 +348,7 @@ class HotspotTests(unittest.TestCase):
             self.manager.prepare()
         self.assertFalse(self.manager.private_path.exists())
         self.network.profiles = {CLIENT_UUID: "Existing home WiFi"}
-        self.manager.nm_directory.mkdir()
+        self.manager.nm_directory.mkdir(mode=0o700)
         self.manager.profile_path.write_text("[connection]\nid=existing\n")
         self.manager.profile_path.chmod(0o600)
         with self.assertRaisesRegex(HotspotError, "unmanaged file"):

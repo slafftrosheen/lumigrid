@@ -51,17 +51,38 @@ def queue(ssid: str, password: str, hidden: bool):
     if not 8 <= len(password) <= 63 or not all(" " <= char <= "~" for char in password):
         raise ValueError("Enter a WPA2 password of 8–63 printable characters.")
     secret = hashlib.pbkdf2_hmac("sha1", password.encode(), name, 4096, dklen=32).hex()
+    _queue({"ssid": name.hex(), "psk": secret, "hidden": hidden})
+
+
+def queue_mode(mode: str):
+    if mode not in ("hotspot", "wifi"):
+        raise ValueError("Choose Hotspot or Wi-Fi.")
+    _queue({"mode": mode})
+
+
+def _queue(job: dict):
     if not available():
-        raise ApplyError("Wi-Fi joining requires the managed Wi-Fi service.")
+        raise ApplyError("Switching networks requires the managed Wi-Fi service.")
     fd, temporary = tempfile.mkstemp(prefix=".wifi-request-", dir=REQUEST.parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
-            json.dump({"ssid": name.hex(), "psk": secret, "hidden": hidden}, stream)
+            json.dump(job, stream)
         os.link(temporary, REQUEST, follow_symlinks=False)
     except FileExistsError:
         raise ApplyError("A Wi-Fi switch is already in progress.") from None
     finally:
         os.unlink(temporary)
+
+
+def _switch_mode(manager, service, mode):
+    _write(STATUS, {"state": "joining", "mode": mode, "message": "Switching network mode…"}, 0, service.pw_gid)
+    time.sleep(2)  # Allow the HTTP response to reach the browser.
+    result = manager.activate(prefer_client=mode == "wifi")
+    if result.get("client_active"):
+        return {"state": "joined", "message": "Connected to saved Wi-Fi."}
+    message = ("Could not connect to a saved Wi-Fi network. The hotspot is active."
+               if mode == "wifi" else "The hotspot is active.")
+    return {"state": "hotspot", "message": message}
 
 
 def process():
@@ -70,6 +91,10 @@ def process():
     result = {"state": "failed", "message": "The Wi-Fi switch could not start."}
     try:
         job = json.loads(_read(REQUEST, 1024, service.pw_uid, single_link=False))
+        if job in ({"mode": "wifi"}, {"mode": "hotspot"}):
+            result = {"state": "failed", "message": "The network mode could not be switched. Check the current connection below."}
+            result = _switch_mode(manager, service, job["mode"])
+            return
         if (not re.fullmatch(r"(?:[a-f0-9]{2}){1,32}", job["ssid"])
                 or not re.fullmatch(r"[a-f0-9]{64}", job["psk"]) or type(job["hidden"]) is not bool):
             raise ValueError("Invalid Wi-Fi request")
@@ -134,8 +159,10 @@ def process():
     except (OSError, ValueError, TypeError, KeyError, ApplyError, HotspotError):
         pass
     finally:
-        REQUEST.unlink(missing_ok=True)
-        _write(STATUS, result, 0, service.pw_gid)
+        try:
+            _write(STATUS, result, 0, service.pw_gid)
+        finally:
+            REQUEST.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
