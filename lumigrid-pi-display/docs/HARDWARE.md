@@ -103,6 +103,14 @@ Commission one section at a time, using the temporary numbered panel test:
 Keep `panels.rows=64` and `panels.cols=64` throughout these stages. Set
 `panels.show_refresh_rate=true` while measuring refresh; the native driver
 reports it to the service journal. Set it back to `false` for normal operation.
+
+On the installed 7 × 2 wall, changing `panels.pwm_bits` from 11 to 10
+raised median native refresh from 93.1 to 93.8 Hz in a short comparison.
+The 10th percentile rose from 83.5 to 88.2 Hz. The comparison used
+GPIO slowdown 3, two dither bits and a 500 ns PWM base pulse. The live
+wall now uses 10 PWM bits. To restore its prior color depth, set
+`panels.pwm_bits` back to 11.
+
 Test patterns expire automatically and are limited to 20% brightness. Check
 panel numbers, orientation markers, RGB order, scan lines and seams. Labels use
 `chain:panel`, counting each chain outward from its adapter connection. The
