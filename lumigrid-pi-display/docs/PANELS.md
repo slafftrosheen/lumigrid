@@ -21,7 +21,7 @@ For a new supported Pi installation:
 
 ```bash
 cd lumigrid/lumigrid-pi-display
-sudo bash install.sh --simulate --hotspot-on-reboot
+sudo bash install.sh --simulate
 ```
 
 For an existing installation, update the checkout and managed service:
@@ -33,7 +33,8 @@ sudo bash install.sh --with-hub75
 ```
 
 Run the update commands from the repository root. The installer preserves the
-saved backend and existing hotspot unless an explicit change is requested.
+saved backend and hotspot credentials. Use `--keep-network` to preserve the
+current hotspot enablement state.
 On Pi 4 Model B / Trixie ARM64, a normal install prepares native HUB75 support
 even when the active backend is simulator. `--without-hub75` skips that build;
 the UI then explains why HUB75 apply is unavailable. Standalone host

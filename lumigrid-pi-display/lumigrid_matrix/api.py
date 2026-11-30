@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
-import hmac
 import io
 import os
 from pathlib import Path
 import platform
 import threading
+import time
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -20,6 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from . import __version__
+from .access import AccessCredentials, TOKEN_PATTERN, credentials_path
 from .config import AppConfig, ConfigConflict, ConfigStore
 from .geometry import panel_layout
 from .network import NetworkMonitor
@@ -66,6 +67,17 @@ class RequestSizeLimit:
         await self.app(scope, bounded_receive, send)
 
 
+class AccessLogin(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    credential: Annotated[str, Field(min_length=1, max_length=256)]
+
+
+class AccessChange(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    token: Annotated[str | None, Field(pattern=TOKEN_PATTERN)] = None
+    password: Annotated[str | None, Field(min_length=12, max_length=256)] = None
+
+
 class ConfigUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     config: AppConfig
@@ -108,9 +120,14 @@ class ControlCommand(BaseModel):
 def create_app(runtime: MatrixRuntime, store: ConfigStore, *, token: str | None,
                network_monitor: NetworkMonitor | None = None,
                panel_apply: PanelApplyCoordinator | None = None,
-               panel_profiles: PanelProfileStore | None = None) -> FastAPI:
+               panel_profiles: PanelProfileStore | None = None,
+               default_web_password: bool = False) -> FastAPI:
     """The CLI permits missing auth only on an explicitly loopback listener."""
     configuration_lock = threading.RLock()
+    access_lock = threading.RLock()
+    access_path = credentials_path(store.path)
+    access = AccessCredentials.load(access_path, token or "", default_password=default_web_password)
+    next_password_attempt = 0.0
     bearer = HTTPBearer(auto_error=False)
     network = network_monitor if network_monitor is not None else NetworkMonitor()
     hardware_apply = panel_apply if panel_apply is not None else PanelApplyCoordinator(store)
@@ -153,11 +170,7 @@ def create_app(runtime: MatrixRuntime, store: ConfigStore, *, token: str | None,
         response.headers["Cache-Control"] = "no-store" if request.url.path.startswith(("/api/", "/healthz")) else "no-cache"
         return response
 
-    def authorize(request: Request, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)):
-        if token:
-            supplied = credentials.credentials if credentials is not None else ""
-            if not hmac.compare_digest(supplied.encode("utf-8"), token.encode("utf-8")):
-                raise HTTPException(401, "Enter the controller access key", headers={"WWW-Authenticate": "Bearer"})
+    def check_write_request(request: Request):
         if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
             origin = request.headers.get("origin")
             expected_origin = f"{request.url.scheme}://{request.headers.get('host', '')}"
@@ -166,13 +179,52 @@ def create_app(runtime: MatrixRuntime, store: ConfigStore, *, token: str | None,
             if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
                 raise HTTPException(415, "Use application/json")
 
+    def authorize(request: Request, credentials: HTTPAuthorizationCredentials | None = Depends(bearer)):
+        supplied = credentials.credentials if credentials is not None else ""
+        if access.token and not access.authorizes(supplied):
+            raise HTTPException(401, "Sign in to the dashboard", headers={"WWW-Authenticate": "Bearer"})
+        check_write_request(request)
+        return supplied
+
+    @app.post("/api/access/login", dependencies=[Depends(check_write_request)])
+    def access_login(change: AccessLogin):
+        nonlocal next_password_attempt
+        with access_lock:
+            if access.matches_token(change.credential):
+                return {"session": change.credential}
+            if access.password_hash:
+                now = time.monotonic()
+                if now < next_password_attempt:
+                    raise HTTPException(429, "Wait a moment before trying again")
+                if access.matches_password(change.credential):
+                    next_password_attempt = 0.0
+                    return {"session": access.session()}
+                next_password_attempt = now + 1.0
+        raise HTTPException(401, "The web password or access token was not accepted")
+
+    @app.patch("/api/access")
+    def update_access(change: AccessChange, supplied: str = Depends(authorize)):
+        nonlocal access
+        with access_lock:
+            if not access.authorizes(supplied):
+                raise HTTPException(401, "Sign in before changing dashboard access")
+            if change.token is None and change.password is None:
+                raise HTTPException(422, "Enter a new access token or web password")
+            updated = access.changed(change.token, change.password)
+            try:
+                updated.save(access_path)
+            except OSError as exc:
+                raise HTTPException(503, "Could not save dashboard access settings") from exc
+            access = updated
+            return {"session": updated.session() if updated.password_hash else updated.token}
+
     protected = [Depends(authorize)]
 
     @app.get("/api/health")
     def health():
         state = runtime.status()
         ok = state["output"]["healthy"]
-        return JSONResponse({"ok": ok, "auth_required": bool(token), "version": __version__,
+        return JSONResponse({"ok": ok, "auth_required": bool(access.token), "version": __version__,
                              "output_state": state["output"]["state"]},
                             status_code=200 if ok else 503)
 

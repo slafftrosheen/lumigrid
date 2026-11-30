@@ -31,8 +31,8 @@ control the LED Node's PWM/addressable outputs.
   placeholder on the display. Explicit demo readings are labeled **DEMO**.
 - systemd startup, staged releases, activation health checks and code rollback
   if installation fails. Saved settings and the access key survive updates.
-- Direct Wi-Fi access through a persistent WPA2 hotspot, with generated private
-  credentials, a fixed address and a separate boot service. Setup can wait for
+- Direct Wi-Fi access through a persistent WPA2 hotspot, with a default
+  passphrase, a fixed address and a separate boot service. Setup can wait for
   reboot so a Wi-Fi SSH session can finish before its radio changes mode.
 - Observed hotspot/Ethernet status, copyable connection details and a diagnostics
   download that excludes passwords, control keys and saved scene content.
@@ -96,7 +96,7 @@ the simulator, and prepare the controller's own Wi-Fi network for the next boot:
 ```bash
 git clone https://github.com/slafftrosheen/lumigrid.git
 cd lumigrid/lumigrid-pi-display
-sudo bash install.sh --simulate --hotspot-on-reboot
+sudo bash install.sh --simulate
 ```
 
 On the supported Pi 4/Trixie ARM64 target, this also builds the pinned native
@@ -109,28 +109,27 @@ The hotspot uses the Pi's configured Wi-Fi country; set the actual installation
 country through Raspberry Pi Imager or `raspi-config` first. The installer
 refuses an unconfigured country or incompatible Wi-Fi adapter.
 
-Before rebooting, read the generated Wi-Fi name/password and the separate
-dashboard access key on the Pi:
+Reboot when ready, then join **LumiGrid-<device suffix>**. The Wi-Fi password for
+a newly configured hotspot is **`lumigrid1234!`**. Stay connected if your phone
+reports that this network has no internet. Open **http://192.168.50.1:8080** and
+sign in with the initial web password **`lumigrid1234!`** or your access token.
 
-```bash
-sudo /opt/lumigrid-matrix/venv/bin/python -m lumigrid_matrix.hotspot credentials
-sudo sed -n 's/^LUMIGRID_TOKEN=//p' /etc/lumigrid-matrix/environment
-sudo reboot
-```
+Open **Dashboard access** using the lock button to set a new web password or
+access token. Both changes take effect immediately and survive restarts.
+Existing hotspot passwords are preserved on updates.
 
-Join **LumiGrid-<device suffix>** using its Wi-Fi password. Stay connected if
-your phone reports that this network has no internet. Open
-**http://192.168.50.1:8080** and enter the **dashboard access key**.
 The controller works locally without a router or internet connection.
 
 If you are using Ethernet or a local console and want activation without
 rebooting, use `--hotspot` instead: it schedules activation **60 seconds after
-successful installation**. Read/save the credentials during that interval.
+successful installation**.
 Switching the selected radio from client Wi-Fi to an AP disconnects a Wi-Fi
 SSH session. Other interfaces and saved client profiles are retained.
 
-Use `--keep-network` (the installer default) to retain the current networking
-choice. Without a hotspot, open `http://<PI-IP>:8080` using an address reported by
+Use `--keep-network` to retain the current networking
+choice. For client Wi-Fi, time sync and remote SSH, follow
+[Internet access and Tailscale SSH](docs/NETWORK.md#internet-access-and-tailscale-ssh).
+Without a hotspot, open `http://<PI-IP>:8080` using an address reported by
 `hostname -I`. Full setup, customization and recovery steps are in
 [NETWORK.md](docs/NETWORK.md).
 
@@ -277,7 +276,7 @@ initial settings only; it does not overwrite a prior installation.
 new service is not enabled; an existing enabled state is preserved, so that
 service returns on the next reboot. Managed UI apply remains disabled until a
 successful installation/start enables its helper. Rerun the installer without
-`--no-start` when ready. Hotspot setup cannot be combined with `--no-start`.
+`--no-start` when ready. `--no-start` also skips hotspot setup.
 
 The installer restores the previous code/service definition if activation
 fails. It does **not** undo settings the operator saved before the update. If
@@ -314,6 +313,8 @@ enable cross-origin controls.
 | --- | --- |
 | `GET /healthz` | Minimal unauthenticated render-loop readiness |
 | `GET /api/health` | Readiness, application version, whether a key is required |
+| `POST /api/access/login` | Exchange a web password or access token for a browser session |
+| `PATCH /api/access` | Change the access token, web password, or both using a valid bearer credential |
 | `GET /api/status` | Active backend/geometry, current scene, sensor health and pending restart |
 | `GET /api/network` | Cached observed interfaces/hotspot state; no passwords and no network mutation |
 | `GET /api/diagnostics` | Downloadable version, system, render health and network report; excludes secrets and scenes |

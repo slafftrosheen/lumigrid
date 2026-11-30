@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from lumigrid_matrix.__main__ import main
+from lumigrid_matrix.access import DEFAULT_PASSWORD
 from lumigrid_matrix.api import MAX_REQUEST_BYTES, RequestSizeLimit, create_app
 from lumigrid_matrix.config import AppConfig, ConfigStore, panel_geometry
 from lumigrid_matrix.runtime import MatrixRuntime
@@ -48,6 +49,39 @@ class ApiTests(unittest.TestCase):
         self.app = create_app(self.runtime, self.store, token=self.token)
         stack.enter_context(patch("lumigrid_matrix.api.os.geteuid", return_value=1000))
         self.client = stack.enter_context(TestClient(self.app))
+
+    def test_dashboard_credentials_can_be_changed_and_persisted(self):
+        path = "/api/access"
+        new_token = "updated-matrix-token-000000000000"
+        password = "new dashboard passphrase"
+        change = {"token": new_token, "password": password}
+        self.assertEqual(self.client.patch(path, json=change).status_code, 401)
+        updated = self.client.patch(path, json=change, headers=self.auth)
+        self.assertEqual(updated.status_code, 200)
+        session = updated.json()["session"]
+        self.assertNotIn(password, session)
+        self.assertEqual(self.client.get("/api/status", headers=self.auth).status_code, 401)
+        new_auth = {"Authorization": f"Bearer {new_token}"}
+        self.assertEqual(self.client.get("/api/status", headers=new_auth).status_code, 200)
+
+        restarted = create_app(self.runtime, self.store, token=self.token, default_web_password=True)
+        with TestClient(restarted) as client:
+            login = client.post(path + "/login", json={"credential": password})
+            self.assertEqual(login.json(), {"session": session})
+            session_auth = {"Authorization": f"Bearer {session}"}
+            changed = client.patch(path, json={"password": "another dashboard passphrase"}, headers=session_auth)
+            self.assertEqual(changed.status_code, 200)
+            self.assertEqual(client.get("/api/status", headers=session_auth).status_code, 401)
+            self.assertEqual(client.get("/api/status", headers=new_auth).status_code, 200)
+
+    def test_installed_dashboard_default_password(self):
+        app = create_app(self.runtime, self.store, token=self.token, default_web_password=True)
+        with TestClient(app) as client:
+            response = client.post("/api/access/login", json={"credential": DEFAULT_PASSWORD})
+            self.assertEqual(response.status_code, 200)
+            self.assertNotEqual(response.json()["session"], self.token)
+            headers = {"Authorization": f"Bearer {response.json()['session']}"}
+            self.assertEqual(client.get("/api/status", headers=headers).status_code, 200)
 
     def get_settings(self):
         response = self.client.get("/api/config", headers=self.auth)

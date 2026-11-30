@@ -19,12 +19,12 @@ Trixie ARM64, including simulator installations, so the UI can enable it later.
 --config supplies the initial configuration only; existing settings are kept.
 --no-start leaves the service stopped; an existing boot-enabled state is kept.
   A new installation is not enabled. An already-enabled service returns on reboot.
-  Managed panel apply stays disabled until installation is rerun without this flag.
+  Skips default hotspot setup and leaves managed panel apply disabled.
 --hotspot creates a persistent protected Wi-Fi access point, starting 60 seconds
   after installation succeeds. It replaces a Wi-Fi client on the same radio.
 --hotspot-on-reboot prepares/enables it for the next boot without changing the
-  current connection. Recommended when installing over Wi-Fi SSH.
---keep-network (default) leaves the existing networking choice unchanged.
+  current connection. This is the default for a normal installation.
+--keep-network leaves the existing networking choice unchanged.
 Hotspot credentials survive updates. Read them locally with the hotspot CLI.
 EOF
 }
@@ -35,7 +35,7 @@ TASK_START=1
 TASK_MODE_SET=0
 TASK_NATIVE_CHOICE=auto
 TASK_NATIVE_SET=0
-TASK_NETWORK_MODE=keep
+TASK_NETWORK_MODE=boot
 TASK_NETWORK_SET=0
 TASK_HOTSPOT_OPTIONS=()
 while (($#)); do
@@ -73,12 +73,15 @@ while (($#)); do
     *) usage >&2; exit 2 ;;
   esac
 done
+if ((TASK_START == 0 && TASK_NETWORK_SET == 0)); then
+  TASK_NETWORK_MODE=keep
+fi
 if [[ "$TASK_NETWORK_MODE" == keep && ${#TASK_HOTSPOT_OPTIONS[@]} -gt 0 ]]; then
-  echo 'Hotspot options require --hotspot or --hotspot-on-reboot.' >&2
+  echo 'Hotspot options cannot be used with --keep-network or --no-start.' >&2
   exit 2
 fi
 if ((TASK_START == 0)) && [[ "$TASK_NETWORK_MODE" != keep ]]; then
-  echo 'Use --keep-network with --no-start. Enable the hotspot after checking the application.' >&2
+  echo 'Explicit hotspot setup cannot be combined with --no-start.' >&2
   exit 2
 fi
 
@@ -533,7 +536,7 @@ else
 fi
 TASK_COMPLETED=1
 echo "Installed LumiGrid Matrix ($TASK_MODE): $TASK_RELEASE"
-echo 'Read the control token locally with: sudo cat /etc/lumigrid-matrix/environment'
+echo 'Use Dashboard access in the web UI to change the web password or access token.'
 echo 'Configuration: /var/lib/lumigrid-matrix/config.json'
 echo 'Logs: sudo journalctl -u lumigrid-matrix -f'
 if ((TASK_START == 0)); then
@@ -573,7 +576,7 @@ if [[ "$TASK_NETWORK_MODE" != keep ]]; then
   systemctl stop lumigrid-hotspot-start.timer lumigrid-hotspot-start.service 2>/dev/null || true
   systemctl reset-failed lumigrid-hotspot-start.timer lumigrid-hotspot-start.service 2>/dev/null || true
   echo 'Hotspot credentials: sudo /opt/lumigrid-matrix/venv/bin/python -m lumigrid_matrix.hotspot credentials'
-  echo 'The Wi-Fi password and dashboard access key are separate credentials.'
+  echo 'New hotspots and the initial web password use lumigrid1234! by default.'
   if [[ "$TASK_NETWORK_MODE" == now ]]; then
     systemd-run --quiet --collect --unit=lumigrid-hotspot-start --on-active=60s \
       /usr/bin/systemctl restart lumigrid-hotspot.service
@@ -591,5 +594,5 @@ else
       /etc/systemd/system/lumigrid-hotspot.service
     systemctl daemon-reload
   fi
-  echo 'Existing network configuration retained. Add --hotspot to enable direct Wi-Fi access.'
+  echo 'Existing network configuration retained.'
 fi

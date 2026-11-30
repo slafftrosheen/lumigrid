@@ -33,6 +33,7 @@ from urllib.error import URLError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 import uuid
 
+from .access import AccessCredentials, credentials_path
 from .config import AppConfig, PanelConfig, SensorConfig
 
 SERVICE = "lumigrid-matrix.service"
@@ -324,9 +325,10 @@ class PanelApplyWorker:
         port = int(values.get("LUMIGRID_PORT", "8080"))
         if not 1 <= port <= 65535 or len(values.get("LUMIGRID_TOKEN", "")) < 24:
             raise ApplyError("Invalid service access settings")
+        access = AccessCredentials.load(credentials_path(self.paths.config), values["LUMIGRID_TOKEN"])
         authority = f"[{address}]" if address.version == 6 else str(address)
         request = Request(f"http://{authority}:{port}{endpoint}",
-                          headers={"Authorization": "Bearer " + values["LUMIGRID_TOKEN"]})
+                          headers={"Authorization": "Bearer " + access.token})
         # Never let process HTTP_PROXY settings send the local access key away.
         with build_opener(ProxyHandler({}), _NoRedirect()).open(request, timeout=1.5) as response:
             raw = response.read(262145)

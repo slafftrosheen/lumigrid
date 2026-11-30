@@ -12,6 +12,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from lumigrid_matrix.access import DEFAULT_PASSWORD
 from lumigrid_matrix.hotspot import HotspotConfig, HotspotError, HotspotManager, _execute, main
 
 
@@ -153,7 +154,8 @@ class HotspotTests(unittest.TestCase):
         profile = self.network.read_profile()
         self.assertEqual(self.network.active, CLIENT_UUID)
         self.assertTrue(result["ssid"].startswith("LumiGrid-"))
-        self.assertGreaterEqual(len(secret), 20)
+        self.assertEqual(secret, DEFAULT_PASSWORD)
+        self.assertEqual(profile["wifi-security"]["psk"], DEFAULT_PASSWORD)
         self.assertEqual(result["address"], "192.168.50.1")
         self.assertEqual(result["security"], "WPA2-Personal")
         self.assertEqual(profile["connection"]["autoconnect"], "false")
@@ -241,6 +243,16 @@ class HotspotTests(unittest.TestCase):
                     self.manager.prepare()
                 self.assertFalse(self.manager.private_path.exists())
         self.network.regulatory = "global\ncountry 00: DFS-UNSET\nphy#0 (self-managed)\ncountry LV: DFS-ETSI\n"
+        self.manager.prepare()
+
+    def test_kernel_managed_custom_domain_uses_configured_global_country(self):
+        for phy in ("phy#0 (self-managed)", "phy#0"):
+            with self.subTest(phy=phy):
+                global_code = "LV" if "(self-managed)" in phy else "00"
+                self.network.regulatory = f"global\ncountry {global_code}: DFS-UNSET\n{phy}\ncountry 99: DFS-UNSET\n"
+                with self.assertRaisesRegex(HotspotError, "actual location"):
+                    self.manager.prepare()
+        self.network.regulatory = "global\ncountry LV: DFS-ETSI\nphy#0\ncountry 99: DFS-UNSET\n"
         self.manager.prepare()
 
     def test_unmanaged_incapable_and_blocked_devices_are_rejected_before_writes(self):

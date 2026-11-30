@@ -10,6 +10,7 @@ Type=simple
 User=root
 Group=lumigrid
 WorkingDirectory=/opt/lumigrid-matrix/app
+Environment=LUMIGRID_DEFAULT_WEB_PASSWORD=1
 EnvironmentFile=/etc/lumigrid-matrix/environment
 ExecStartPre=/opt/lumigrid-matrix/venv/bin/python -m lumigrid_matrix.panel_apply recover
 ExecStart=/opt/lumigrid-matrix/venv/bin/python -m lumigrid_matrix --config /var/lib/lumigrid-matrix/config.json

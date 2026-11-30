@@ -26,6 +26,8 @@ import time
 from typing import Callable, Iterator
 import uuid
 
+from .access import DEFAULT_PASSWORD
+
 
 CONFIG_DIRECTORY = Path("/etc/lumigrid-matrix")
 NM_DIRECTORY = Path("/etc/NetworkManager/system-connections")
@@ -35,7 +37,7 @@ MAX_FILE_BYTES = 16384
 MAX_COMMAND_BYTES = 1048576
 IFACE_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,14}\Z")
 SSID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,31}\Z")
-PSK_RE = re.compile(r"[A-Za-z0-9_-]{20,63}\Z")
+PSK_RE = re.compile(r"[A-Za-z0-9_!.-]{8,63}\Z")
 PRIVATE_NETWORKS = tuple(ipaddress.ip_network(value) for value in (
     "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16",
 ))
@@ -306,15 +308,24 @@ class HotspotManager:
         if phy is None:
             raise HotspotError("Cannot identify the wireless PHY; check the Wi-Fi driver.")
         domains: dict[str, str] = {}
+        self_managed: set[str] = set()
         section = "global"
         for line in self._run(["/usr/sbin/iw", "reg", "get"]).splitlines():
             label = re.match(r"\s*(global|phy#\d+)\b", line)
             if label:
                 section = label.group(1)
+                if "(self-managed)" in line:
+                    self_managed.add(section)
             country = re.match(r"\s*country ([A-Z0-9]{2}):", line)
             if country:
                 domains[section] = country.group(1)
-        value = domains.get(f"phy#{phy.group(1)}", domains.get("global", "00"))
+        target = f"phy#{phy.group(1)}"
+        global_country = domains.get("global", "00")
+        value = domains.get(target, global_country)
+        # A kernel-managed PHY can have custom driver rules alongside the
+        # configured global country. The kernel still enforces those rules.
+        if value == "99" and target not in self_managed:
+            value = global_country
         if not re.fullmatch(r"[A-Z]{2}", value):
             raise HotspotError(
                 "Wi-Fi country is unset. Set the Pi's actual location with "
@@ -409,7 +420,8 @@ class HotspotManager:
                         return
         raise HotspotError("The hotspot did not receive its configured IPv4 address.")
 
-    def prepare(self, *, interface: str | None = None, ssid: str | None = None, address: str | None = None) -> dict[str, object]:
+    def prepare(self, *, interface: str | None = None, ssid: str | None = None, address: str | None = None,
+                password: str | None = None) -> dict[str, object]:
         with self._lock():
             previous = self._config(required=False)
             if previous is None:
@@ -418,7 +430,7 @@ class HotspotManager:
                 except (OSError, UnicodeError):
                     machine_id = ""
                 suffix = hashlib.sha256(("lumigrid-hotspot:" + machine_id).encode()).hexdigest()[-6:] if re.fullmatch(r"[0-9a-fA-F]{32}", machine_id) else secrets.token_hex(3)
-                config = HotspotConfig(1, str(uuid.uuid4()), f"LumiGrid-{suffix}", "wlan0", "192.168.50.1", 24, secrets.token_urlsafe(24))
+                config = HotspotConfig(1, str(uuid.uuid4()), f"LumiGrid-{suffix}", "wlan0", "192.168.50.1", 24, DEFAULT_PASSWORD)
             else:
                 config = previous
             changes: dict[str, object] = {}
@@ -432,9 +444,11 @@ class HotspotManager:
                 except ValueError:
                     raise HotspotError("Use a private IPv4 host address with /24, for example 192.168.50.1/24.") from None
                 changes.update(address=str(parsed.ip), prefix=parsed.network.prefixlen)
+            if password is not None:
+                changes["psk"] = password
             config = replace(config, **changes)
             if previous is not None and previous != config and self._active_uuid(previous.interface) == previous.uuid:
-                raise HotspotError("Disable the active hotspot before changing its interface, SSID or address.")
+                raise HotspotError("Disable the active hotspot before changing its interface, SSID, address or password.")
             self._owned_profile(config, new=previous is None)
             self._preflight(config)
             # Private state is written first so an interrupted prepare can safely

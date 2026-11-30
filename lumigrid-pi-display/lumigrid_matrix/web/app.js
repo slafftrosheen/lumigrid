@@ -9,7 +9,7 @@
   const tokenStorageKey = 'lumigrid-matrix-control-key';
   const state = {
     saved: null, draft: null, revision: null, status: null, token: '',
-    authRequired: false, connected: false, connecting: false, saving: false,
+    authRequired: false, accessSaving: false, connected: false, connecting: false, saving: false,
     loading: false, controlBusy: false, dirty: false, conflict: false,
     failures: 0, frameUrl: null, frameBusy: false, frameTimer: null,
     statusTimer: null, toastTimer: null, gridKey: null, pendingConfirmation: null,
@@ -55,7 +55,8 @@
     const abort = new AbortController();
     const timeout = setTimeout(() => abort.abort(), 8000);
     const headers = new Headers(fetchOptions.headers || {});
-    if (state.token && !publicRequest) headers.set('Authorization', `Bearer ${state.token}`);
+    const credential = publicRequest ? '' : state.token;
+    if (credential) headers.set('Authorization', `Bearer ${credential}`);
     if (fetchOptions.body !== undefined) headers.set('Content-Type', 'application/json');
     try {
       const response = await fetch(path, { ...fetchOptions, headers, signal: abort.signal, cache: 'no-store', credentials: 'same-origin' });
@@ -69,6 +70,9 @@
       if (!response.ok) {
         let payload;
         try { payload = await response.json(); } catch (_) { payload = null; }
+        if (response.status === 401 && credential && credential !== state.token) {
+          throw new ApiError('Dashboard access changed. Please try again.');
+        }
         throw new ApiError(errorText(payload, `Device request failed (${response.status}).`), response.status, payload?.detail);
       }
       if (image) {
@@ -297,7 +301,8 @@
     state.connected = false;
     state.networkStale = true;
     $('authError').textContent = message;
-    $('connectionText').textContent = 'Control key required';
+    $('connectionText').textContent = 'Sign-in required';
+    if ($('accessDialog').open) $('accessDialog').close();
     $('connection').className = 'status-pill offline';
     $('connectionIssue').hidden = true;
     if (!$('authDialog').open) {
@@ -354,9 +359,10 @@
 
   function handleFailure(error, showToast = false) {
     if (error.status === 401 || error.status === 403) {
+      if (state.accessSaving) return;
       state.token = '';
       rememberToken('');
-      openAuth('The control key was not accepted. Please enter it again.');
+      openAuth('Please sign in again.');
       return;
     }
     if (!error.status || error.status >= 500) setConnection(false, error.message);
@@ -1276,7 +1282,7 @@
     $('stopTestButton').disabled ||= !state.status?.test_pattern;
     $('testButton').disabled ||= !state.status?.power;
     updateCommissioningAvailability(editingBlocked);
-    $('lockButton').disabled = applying;
+    $('lockButton').disabled = applying || !state.connected;
     $('saveButton').firstChild.textContent = state.saving ? 'Saving…' : 'Save changes';
     $('saveBar').classList.toggle('dirty', state.dirty || state.conflict || placementChanged());
     if (state.conflict) {
@@ -1898,27 +1904,77 @@
   });
   $('closeCopyButton').addEventListener('click', () => $('copyDialog').close());
   $('retryButton').addEventListener('click', () => { state.failures = 0; connect(); });
-  $('lockButton').addEventListener('click', () => openAuth());
+  $('lockButton').addEventListener('click', () => $('accessDialog').showModal());
+  $('closeAccessButton').addEventListener('click', () => $('accessDialog').close());
+  $('accessDialog').addEventListener('cancel', (event) => {
+    if (state.accessSaving) event.preventDefault();
+  });
+  $('accessDialog').addEventListener('close', () => {
+    $('accessForm').reset();
+    $('accessError').textContent = '';
+  });
+  $('signOutButton').addEventListener('click', () => {
+    state.token = '';
+    rememberToken('');
+    openAuth();
+  });
+  $('accessForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (state.accessSaving) return;
+    const token = $('newAccessToken').value.trim();
+    const password = $('newWebPassword').value;
+    const error = $('accessError');
+    if (password !== $('confirmWebPassword').value) {
+      error.textContent = 'The web passwords must match.';
+      return;
+    }
+    if (!token && !password) {
+      error.textContent = 'Enter a new access token or web password.';
+      return;
+    }
+    error.textContent = '';
+    state.accessSaving = true;
+    const actions = ['saveAccessButton', 'closeAccessButton', 'signOutButton'];
+    for (const id of actions) $(id).disabled = true;
+    try {
+      const change = {};
+      if (token) change.token = token;
+      if (password) change.password = password;
+      const { session } = await request('/api/access', { method: 'PATCH', body: JSON.stringify(change) });
+      state.token = session;
+      rememberToken(session);
+      $('accessDialog').close();
+      toast('Dashboard access updated.');
+    } catch (failure) {
+      error.textContent = failure.message;
+    } finally {
+      state.accessSaving = false;
+      for (const id of actions) $(id).disabled = false;
+    }
+  });
   $('authDialog').addEventListener('cancel', (event) => { event.preventDefault(); });
   $('authForm').addEventListener('submit', async (event) => {
     event.preventDefault();
-    const key = $('controlKey').value.trim();
-    if (!key) return;
-    state.token = key;
+    const credential = $('controlKey').value;
+    if (!credential) return;
     $('authSubmit').disabled = true;
     $('authSubmit').textContent = 'Connecting…';
     $('authError').textContent = '';
     try {
+      const { session } = await request('/api/access/login', {
+        method: 'POST', publicRequest: true, body: JSON.stringify({ credential }),
+      });
+      state.token = session;
       if (!state.saved) await loadConfiguration();
       renderStatus(await request('/api/status'));
-      rememberToken(key);
+      rememberToken(session);
       $('controlKey').value = '';
       $('authDialog').close();
       state.failures = 0;
       setConnection(true);
     } catch (error) {
       if (error.status === 401 || error.status === 403) { state.token = ''; rememberToken(''); }
-      $('authError').textContent = error.status === 401 || error.status === 403 ? 'That control key was not accepted. Please check it and try again.' : error.message;
+      $('authError').textContent = error.status === 401 || error.status === 403 ? 'The web password or access token was not accepted.' : error.message;
     } finally { $('authSubmit').disabled = false; $('authSubmit').textContent = 'Connect'; }
   });
 

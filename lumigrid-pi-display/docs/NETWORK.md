@@ -3,13 +3,58 @@
 The controller can broadcast a password-protected Wi-Fi network so a phone or
 laptop can open the control UI without a router. The default network is
 `LumiGrid-<device suffix>` and the default UI address is
-**http://192.168.50.1:8080**. The Wi-Fi password and the UI control token are
-separate credentials.
+**http://192.168.50.1:8080**. Joining Wi-Fi and signing in to the dashboard have separate credentials.
 
 The implementation targets Raspberry Pi OS Trixie with NetworkManager. Its
-provisioning logic has automated tests using injected command responses. A real
-Pi radio, phone DHCP lease, and reboot have **not** been exercised in this
-development environment; the commissioning checks below remain necessary.
+provisioning logic has automated tests using injected command responses. The
+commissioning checks below cover connection and reboot on the target device.
+
+## Internet access and Tailscale SSH
+
+Ethernet can provide internet access for time sync and Tailscale while the
+onboard radio serves the hotspot. To use that radio as an internet-connected
+Wi-Fi client instead, make the switch from Ethernet or a local console. From
+the display repository, use `--keep-network` on future installs to preserve
+client mode.
+
+From the Pi, activate a saved Wi-Fi profile or join a new network. The second
+command prompts for the Wi-Fi password without placing it in the command line.
+
+```bash
+sudo nmcli --ask connection up id 'SAVED_PROFILE' ifname wlan0
+# Or join a new network
+sudo nmcli --ask device wifi connect 'SSID' ifname wlan0
+```
+
+Once the client connection has internet access, disable the LumiGrid hotspot
+and its boot service. NetworkManager can then reconnect the client profile at
+boot.
+
+```bash
+sudo nmcli connection modify id 'SAVED_PROFILE' connection.autoconnect yes
+sudo /opt/lumigrid-matrix/venv/bin/python -m lumigrid_matrix.hotspot disable
+sudo timedatectl set-ntp true
+timedatectl status
+```
+
+Install [Tailscale for Linux](https://tailscale.com/docs/install/linux), then
+authenticate the Pi to your tailnet and enable Tailscale SSH. On an already
+connected Pi, run only the second command.
+
+```bash
+sudo tailscale up
+sudo tailscale set --ssh
+tailscale ip -4
+```
+
+From another device on that tailnet, run `ssh pi@TAILSCALE_IP`, replacing
+`pi` with the Pi's login user if needed. The tailnet policy must permit both
+network access on port 22 and SSH to that user.
+[Tailscale SSH setup and policy](https://tailscale.com/docs/features/tailscale-ssh)
+
+To switch back to a previously configured hotspot, run
+`sudo systemctl enable --now lumigrid-hotspot.service` from Ethernet or the
+local console.
 
 ## Install without losing the setup connection
 
@@ -25,39 +70,38 @@ From the repository's `lumigrid-pi-display` directory, the recommended command
 when connected through Wi-Fi SSH is:
 
 ```bash
-sudo bash install.sh --simulate --hotspot-on-reboot
-sudo /opt/lumigrid-matrix/venv/bin/python -m lumigrid_matrix.hotspot credentials
+sudo bash install.sh --simulate
 ```
 
-Save the printed SSID and Wi-Fi password, then reboot when ready:
+Reboot when ready:
 
 ```bash
 sudo reboot
 ```
 
-On the phone or laptop, join that SSID with the printed password and open
-http://192.168.50.1:8080. Use the existing LumiGrid control token to sign in. Read
-that token locally with `sudo cat /etc/lumigrid-matrix/environment` if needed.
-Do not confuse it with the Wi-Fi password.
+Join the `LumiGrid-<device suffix>` network and open http://192.168.50.1:8080. For a new hotspot,
+the Wi-Fi password is `lumigrid1234!`. The initial dashboard web password is
+also `lumigrid1234!`. You can sign in with the access token instead. Use
+**Dashboard access** in the dashboard header to change the web password or
+access token.
 
 For an installation that should start broadcasting immediately after setup:
 
 ```bash
 sudo bash install.sh --simulate --hotspot
-sudo /opt/lumigrid-matrix/venv/bin/python -m lumigrid_matrix.hotspot credentials
 ```
 
 `--hotspot` schedules activation **60 seconds after successful installation**.
 Package downloads, application validation and the application health check run
-before that schedule is created. Read the credentials before the timer fires.
+before that schedule is created.
 Activation will disconnect a Wi-Fi client connection on the selected radio,
 including an SSH session using that connection. An Ethernet connection is the
 most convenient way to commission and recover the device.
 
-`--hotspot-on-reboot` loads the profile with autoconnect disabled and enables a
-separate boot service. It does not activate the profile during installation.
-`--keep-network` is the installer default and preserves the existing networking
-choice. These options also work with `--hub75` after the panel profile has been
+By default, the installer loads the profile with autoconnect disabled and enables a
+separate boot service. The profile starts on the next boot.
+`--hotspot-on-reboot` explicitly selects this default. Use `--keep-network`
+to preserve the existing networking choice. These options also work with `--hub75` after the panel profile has been
 confirmed; output mode and networking are independent choices.
 
 Hotspot setup requires NetworkManager to be active before package installation;
@@ -70,7 +114,7 @@ instruction before hotspot preparation.
 The installer accepts these optional overrides:
 
 ```bash
-sudo bash install.sh --simulate --hotspot-on-reboot \
+sudo bash install.sh --simulate \
   --hotspot-interface wlan0 \
   --hotspot-ssid 'LumiGrid Workshop' \
   --hotspot-address 192.168.60.1/24
@@ -226,7 +270,7 @@ Complete these checks on the actual Pi before relying on a headless installation
 1. Keep Ethernet or a local console available. Confirm the radio country,
    interface, AP capability and selected subnet.
 2. Prepare the AP. Confirm the current Wi-Fi SSH session survives preparation
-   and the generated password remains the same on a repeat prepare.
+   and the configured password remains the same on a repeat prepare.
 3. Activate it. Join from a second device and confirm a DHCP address in the
    selected `/24`, access to the UI, token sign-in and a successful settings save.
 4. Disconnect Internet uplinks and confirm the local UI still works. Do not use

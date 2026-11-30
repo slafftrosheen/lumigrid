@@ -16,7 +16,7 @@
       <span>LumiGrid <span class="brand-product">MATRIX</span></span>
     </a>
     <nav class="top-nav" aria-label="Page sections"><a href="#playlist">Playlist</a><a href="#settings">Settings</a><a href="#network">Connection</a><a href="#hardware">Panel setup</a></nav>
-    <div class="header-status"><span id="connection" class="status-pill" role="status"><span class="status-dot"></span><span id="connectionText">Connecting</span></span><button id="lockButton" class="icon-button" type="button" title="Change control key" aria-label="Change control key" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4M12 14v3"/></svg></button></div>
+    <div class="header-status"><span id="connection" class="status-pill" role="status"><span class="status-dot"></span><span id="connectionText">Connecting</span></span><button id="lockButton" class="icon-button" type="button" title="Dashboard access" aria-label="Dashboard access" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4M12 14v3"/></svg></button></div>
   </header>
 
   <main id="main" class="page-shell" tabindex="-1">
@@ -48,7 +48,7 @@
       </div>
       <div class="network-footer"><span id="networkBootState">Hotspot state has not been checked.</span><span id="networkChecked">—</span></div>
       <div class="network-details-grid">
-        <details class="inner-details network-guide"><summary>Connect from a phone or laptop</summary><div class="details-body"><ol class="connection-steps"><li>Join the Wi-Fi network shown above using the hotspot password supplied during setup.</li><li>If your device says “No internet”, choose to stay connected. Local display control still works.</li><li>Open the direct control address in your browser and enter the controller access key.</li></ol><p class="field-help">The Wi-Fi password joins the network. The controller access key unlocks this dashboard; they are separate credentials.</p></div></details>
+        <details class="inner-details network-guide"><summary>Connect from a phone or laptop</summary><div class="details-body"><ol class="connection-steps"><li>Join the Wi-Fi network shown above using the hotspot password supplied during setup.</li><li>If your device says “No internet”, choose to stay connected. Local display control still works.</li><li>Open the direct control address in your browser and sign in with the web password or access token.</li></ol><p class="field-help">The Wi-Fi password joins the network. You can change dashboard sign-in details from Dashboard access.</p></div></details>
         <details id="networkInterfacesDetails" class="inner-details" hidden><summary>Other ways to connect<span id="networkHostname" class="summary-value"></span></summary><div class="details-body"><ul id="networkInterfaceList" class="network-interface-list"></ul></div></details>
       </div>
     </section>
@@ -207,7 +207,29 @@
   </main>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-  <dialog id="authDialog" class="auth-dialog" aria-labelledby="authHeading"><form id="authForm"><div class="auth-symbol" aria-hidden="true">▦</div><p class="eyebrow">LUMIGRID MATRIX</p><h2 id="authHeading">Connect to your display</h2><p>Enter the controller access key created during installation. This is separate from the Wi-Fi password and stays in this browser tab’s session.</p><div class="field"><label for="controlKey">Control key</label><input id="controlKey" type="password" required autocomplete="current-password" spellcheck="false" autocapitalize="off"></div><p id="authError" class="form-error" role="alert"></p><button id="authSubmit" class="button button-primary" type="submit">Connect</button><p class="auth-help">On the Pi, read LUMIGRID_TOKEN in /etc/lumigrid-matrix/environment using sudo. The installer keeps the key in that file; it does not print the key.</p></form></dialog>
+  <dialog id="authDialog" class="auth-dialog" aria-labelledby="authHeading">
+    <form id="authForm">
+      <h2 id="authHeading">Connect to your display</h2>
+      <div class="field"><label for="controlKey">Web password or access token</label><input id="controlKey" type="password" required maxlength="256" autocomplete="current-password" spellcheck="false" autocapitalize="off"></div>
+      <p id="authError" class="form-error" role="alert"></p>
+      <button id="authSubmit" class="button button-primary" type="submit">Connect</button>
+    </form>
+  </dialog>
+  <dialog id="accessDialog" class="auth-dialog" aria-labelledby="accessHeading">
+    <form id="accessForm">
+      <h2 id="accessHeading">Dashboard access</h2>
+      <p>Leave either field blank to keep its current value. Saving signs out other password sessions.</p>
+      <div class="field"><label for="newAccessToken">New access token</label><input id="newAccessToken" type="password" minlength="24" maxlength="128" autocomplete="new-password" spellcheck="false" autocapitalize="off"><span class="field-help">24–128 characters. Use letters, digits, or . _ ~ + / -</span></div>
+      <div class="field"><label for="newWebPassword">New web password</label><input id="newWebPassword" type="password" minlength="12" maxlength="256" autocomplete="new-password"></div>
+      <div class="field"><label for="confirmWebPassword">Confirm new web password</label><input id="confirmWebPassword" type="password" maxlength="256" autocomplete="new-password"></div>
+      <p id="accessError" class="form-error" role="alert"></p>
+      <div class="button-row">
+        <button id="signOutButton" class="button button-quiet" type="button">Sign out</button>
+        <button id="closeAccessButton" class="button" type="button">Close</button>
+        <button id="saveAccessButton" class="button button-primary" type="submit">Save access</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="discardDialog" class="confirm-dialog" aria-labelledby="discardHeading"><h2 id="discardHeading">Reload saved settings?</h2><p>Your unsaved changes in this tab will be discarded.</p><div class="button-row"><button id="cancelDiscard" class="button" type="button">Keep editing</button><button id="confirmDiscard" class="button button-primary" type="button">Reload saved</button></div></dialog>
   <dialog id="copyDialog" class="confirm-dialog copy-dialog" aria-labelledby="copyHeading"><h2 id="copyHeading">Copy connection details</h2><p>Automatic copying is unavailable in this browser. Select and copy the details below.</p><label class="visually-hidden" for="copyValue">Details to copy</label><textarea id="copyValue" readonly rows="5" spellcheck="false"></textarea><div class="button-row"><button id="closeCopyButton" class="button button-primary" type="button">Done</button></div></dialog>
 

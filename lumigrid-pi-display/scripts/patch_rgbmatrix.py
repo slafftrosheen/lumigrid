@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Expose the existing C++ busy-wait option in the exact pinned Python binding.
+"""Expose busy-wait control and build without Pillow's private C headers.
 
-Run against a checkout of a8dd6854580b7e2b18d0f697cec94415dd8824cd before
-building rgbmatrix. This adds one declared bool and one Python property. Every
-input file must match its audited original or exact patched SHA256; unrelated
-changes are refused before writing either file. Re-running is idempotent.
+The pinned binding uses Pillow's internal image layout for its optional fast
+path. LumiGrid uses the public pixel API, so the build only needs that path.
+Every source file must match the audited original or patched SHA256.
 """
 from __future__ import annotations
 
@@ -18,11 +17,31 @@ import tempfile
 
 UPSTREAM_REVISION = "a8dd6854580b7e2b18d0f697cec94415dd8824cd"
 PATCH_ID = "lumigrid-disable-busy-waiting-v1"
+
+
+def patch_core(raw: bytes) -> bytes:
+    start = raw.index(b"cdef extern from \"Python.h\":")
+    end = raw.index(b"cdef class Canvas:", start)
+    raw = raw[:start] + raw[end:]
+    start = raw.index(b"        if unsafe:")
+    end = raw.index(b"cdef class FrameCanvas", start)
+    pixels = b"""        img_width, img_height = image.size
+        pixels = image.load()
+        for x in range(max(0, -offset_x), min(img_width, self.width - offset_x)):
+            for y in range(max(0, -offset_y), min(img_height, self.height - offset_y)):
+                (r, g, b) = pixels[x, y]
+                self.SetPixel(x + offset_x, y + offset_y, r, g, b)
+
+"""
+    return raw[:start] + pixels + raw[end:]
+
+
 PATCHES = (
     {
         "path": "bindings/python/rgbmatrix/core.pyx",
         "before_sha256": "0d915c089eb1ce75cc589a7c1635cf054f55d23aa82f45ef2b2593ce53c0f00a",
-        "after_sha256": "f8bd869ffb9fd84e5e54ace92ae5b6267a521b452e6a2412d9512263ff071bf6",
+        "after_sha256": "beb34c83742b7fa24ea0f4116a12b2b5ede9ec72823321f962d1277e561f43de",
+        "transform": patch_core,
         "before": b"    property inverse_colors:\n",
         "after": (
             b"    property disable_busy_waiting:\n"
@@ -30,6 +49,13 @@ PATCHES = (
             b"        def __set__(self, value): self.__options.disable_busy_waiting = value\n\n"
             b"    property inverse_colors:\n"
         ),
+    },
+    {
+        "path": "CMakeLists.txt",
+        "before_sha256": "f2c7e47273f1192c027c46e43af95b517eaf0a0507488be9996b29157d19aeda",
+        "after_sha256": "34080ceb8fcd98addde7997ff290c8d4f8c93c75a43f7149ef7888e0dd7ac8d2",
+        "before": b"        ${PYBINDING_SOURCE_DIR}/shims/pillow.c\n",
+        "after": b"",
     },
     {
         "path": "bindings/python/rgbmatrix/cppinc.pxd",
@@ -55,6 +81,8 @@ def patch_tree(source: Path) -> int:
         if digest != change["before_sha256"] or raw.count(change["before"]) != 1:
             raise ValueError(f"Native source differs from the pinned revision: {change['path']}")
         patched = raw.replace(change["before"], change["after"], 1)
+        if transform := change.get("transform"):
+            patched = transform(patched)
         if hashlib.sha256(patched).hexdigest() != change["after_sha256"]:
             raise ValueError("Internal native patch verification failed")
         pending.append((path, patched))

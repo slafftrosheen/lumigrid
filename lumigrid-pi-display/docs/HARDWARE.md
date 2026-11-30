@@ -181,16 +181,11 @@ panel arrangement changes are available in **Panel setup**. A development host
 can validate and preview configurations; actual Pi hardware and the managed
 service are needed to apply HUB75 output.
 
-Settings remain at `/var/lib/lumigrid-matrix/config.json`, with a private lock
-file beside them. The access token and listener settings are in
-`/etc/lumigrid-matrix/environment`. Read the token locally with:
+Settings remain at `/var/lib/lumigrid-matrix/config.json`. Use **Dashboard
+access** in the web interface to change the access token or web password.
 
-```bash
-sudo cat /etc/lumigrid-matrix/environment
-```
-
-To have the controller broadcast its own Wi-Fi network, include
-`--hotspot-on-reboot` during installation and follow [NETWORK.md](NETWORK.md).
+The default installation prepares the controller’s Wi-Fi network for the next
+boot. Follow [NETWORK.md](NETWORK.md) to connect.
 The Wi-Fi password and dashboard key are separate credentials.
 
 ## Configure and apply panels in the UI
@@ -302,8 +297,8 @@ The hardware installer pins the native driver to upstream commit
 [`a8dd6854580b7e2b18d0f697cec94415dd8824cd`](https://github.com/hzeller/rpi-rgb-led-matrix/tree/a8dd6854580b7e2b18d0f697cec94415dd8824cd).
 This revision uses the repository-root CMake/Cython Python package, requiring
 Python 3.11 or newer. The installer applies a minimal, hash-checked binding
-patch exposing the existing C++ `disable_busy_waiting` field. It adds one
-declaration and one Python property; it does not change a timing algorithm.
+patch exposing the existing C++ `disable_busy_waiting` field and building the
+bindings with Pillow’s public pixel interface.
 The patch rejects source drift and accepts an exact already-patched tree.
 The user's physical Pi and complete wall have not been bench-tested here.
 
