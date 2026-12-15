@@ -1,0 +1,323 @@
+(footprint "DB125_8P_3.5mm"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(locked yes)
+	(layer "F.Cu")
+	(descr "DB125_8P_3.5mm")
+	(tags "screw terminal block THT")
+	(property "Reference" "REF**"
+		(at 28.2 3 270)
+		(layer "F.SilkS")
+		(uuid "9291b638-3737-4987-87e9-fd19f5c865ca")
+		(effects
+			(font
+				(size 0.8 0.8)
+				(thickness 0.12)
+			)
+		)
+	)
+	(property "Value" "DB125_8P_3.5mm"
+		(at 12.25 9.4 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "fd7fd4c2-34c6-46e2-a923-b7c0a87051a5")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Datasheet" "https://www.lcsc.com/datasheet/C5184954.pdf"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "5b7eaa15-6f3f-4159-b590-021d37ca291e")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Description" "DB125-3.5-8P-GN-S"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "fd817673-6ace-40fc-af7b-a96d8b563b67")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Path" "J3.DB125-3.5-8P-GN-S"
+		(at 0 0 0)
+		(layer "F.SilkS")
+		(hide yes)
+		(uuid "ff611831-f4ac-4d0c-a750-4ddd434c6553")
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Manufacturer" "DORABO"
+		(at 0 0 0)
+		(layer "F.SilkS")
+		(hide yes)
+		(uuid "fdc4d498-596b-4f44-8e04-f5e0ef569de2")
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Mpn" "DB125-3.5-8P-GN-S"
+		(at 0 0 0)
+		(layer "F.SilkS")
+		(hide yes)
+		(uuid "a5106980-12f9-41d0-97bd-dd7b10be1ce1")
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Prefix" "J"
+		(at 0 0 0)
+		(layer "F.SilkS")
+		(hide yes)
+		(uuid "1ecef4b2-ae47-4add-a599-ff3474671abf")
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "LCSC" "C5184954"
+		(at 0 0 270)
+		(layer "F.SilkS")
+		(hide yes)
+		(uuid "eed10a02-bac8-4b18-8e9e-8d0ef73bceac")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Package" "DB125_8P_3.5mm"
+		(at 0 0 270)
+		(layer "F.SilkS")
+		(hide yes)
+		(uuid "054a7966-428b-498b-9165-0f17378959dc")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Qualification" "Rev B prototype"
+		(at 0 0 270)
+		(layer "F.SilkS")
+		(hide yes)
+		(uuid "f2db3601-6259-4eea-9bca-4d373ebf9e2d")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(attr through_hole)
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start -2.37 -4.1)
+		(end 26.87 -4.1)
+		(stroke
+			(width 0.12)
+			(type default)
+		)
+		(layer "F.SilkS")
+		(uuid "19b0ed27-16cd-46c9-bbd6-dde752dfaa7e")
+	)
+	(fp_line
+		(start -2.37 3.7)
+		(end -2.37 -4.1)
+		(stroke
+			(width 0.12)
+			(type default)
+		)
+		(layer "F.SilkS")
+		(uuid "60994a87-a2bc-4c35-a003-1653687f593e")
+	)
+	(fp_line
+		(start 26.87 -4.1)
+		(end 26.87 3.7)
+		(stroke
+			(width 0.12)
+			(type default)
+		)
+		(layer "F.SilkS")
+		(uuid "84c33a9e-dc3b-47df-8ebf-8465604069a9")
+	)
+	(fp_line
+		(start 26.87 3.7)
+		(end -2.37 3.7)
+		(stroke
+			(width 0.12)
+			(type default)
+		)
+		(layer "F.SilkS")
+		(uuid "ff49ddeb-62cf-4a8e-bb8a-31a3d7e58a5b")
+	)
+	(fp_line
+		(start -2.37 -4.1)
+		(end 26.87 -4.1)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "8efa0b00-bbe9-49e5-92d3-237e650adfaa")
+	)
+	(fp_line
+		(start -2.37 3.7)
+		(end -2.37 -4.1)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "98621f4e-09a6-43a8-b2f0-09ca1cc7c47e")
+	)
+	(fp_line
+		(start 26.87 -4.1)
+		(end 26.87 3.7)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "7279ee5a-1126-408e-96b0-4cd0e9410b61")
+	)
+	(fp_line
+		(start 26.87 3.7)
+		(end -2.37 3.7)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "cd1950d4-26d6-4ffe-97a4-6d62238fb514")
+	)
+	(fp_line
+		(start -2.17 -3.9)
+		(end 26.67 -3.9)
+		(stroke
+			(width 0.06)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "3b106160-588b-4059-aeee-333215160efc")
+	)
+	(fp_line
+		(start -2.17 3.5)
+		(end -2.17 -3.9)
+		(stroke
+			(width 0.06)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "a83f006e-f902-458f-bb97-7cc0cb695501")
+	)
+	(fp_line
+		(start 26.67 -3.9)
+		(end 26.67 3.5)
+		(stroke
+			(width 0.06)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "05d2e161-e5fc-4128-b32e-452093a07675")
+	)
+	(fp_line
+		(start 26.67 3.5)
+		(end -2.17 3.5)
+		(stroke
+			(width 0.06)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "1d8cf9a1-2938-4ca1-b1f4-7fec42107343")
+	)
+	(pad "1" thru_hole rect
+		(at 0 0)
+		(size 2.3 2.3)
+		(drill 1.2)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(thermal_bridge_angle 45)
+		(uuid "01c90754-a59c-4704-a2eb-e86479981124")
+	)
+	(pad "2" thru_hole circle
+		(at 3.5 0)
+		(size 2.3 2.3)
+		(drill 1.2)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "d961daa9-d475-4cf5-b82e-bd2a586baa2c")
+	)
+	(pad "3" thru_hole circle
+		(at 7 0)
+		(size 2.3 2.3)
+		(drill 1.2)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "4e8bc57e-ad4d-4360-8768-a73cc42d8168")
+	)
+	(pad "4" thru_hole circle
+		(at 10.5 0)
+		(size 2.3 2.3)
+		(drill 1.2)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "bf5a2619-a93f-4a2c-adeb-94e96330283a")
+	)
+	(pad "5" thru_hole circle
+		(at 14 0)
+		(size 2.3 2.3)
+		(drill 1.2)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "5891c7a0-58a5-4ad7-a821-b74b9d612abc")
+	)
+	(pad "6" thru_hole circle
+		(at 17.5 0)
+		(size 2.3 2.3)
+		(drill 1.2)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "325a48de-fd0a-4a8c-b5bb-62498ec6dc04")
+	)
+	(pad "7" thru_hole circle
+		(at 21 0)
+		(size 2.3 2.3)
+		(drill 1.2)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "e9852ee0-57e5-4ac0-87ab-3c978d302408")
+	)
+	(pad "8" thru_hole circle
+		(at 24.5 0)
+		(size 2.3 2.3)
+		(drill 1.2)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "92a7ff46-02d7-4127-a347-0eae798afbbe")
+	)
+	(embedded_fonts no)
+)

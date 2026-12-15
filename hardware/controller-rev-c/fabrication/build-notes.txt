@@ -1,0 +1,31 @@
+LUMIGRID COMPACT / REV C / ENGINEERING SAMPLE
+Fabricate only after process review. Use Rev C assembly files.
+
+The profile is the centerline of main-Edge_Cuts.gbr, 50.00 x 93.00 mm.
+The job bounding box includes the 0.05 mm outline stroke. Use precision
+CNC routing (+/-0.10 mm or better). Avoid tabs or burrs on sliding edges.
+Use the same absolute origin for Gerber X2 and metric decimal Excellon.
+303 plated round holes including 281 vias. No slots or NPTH.
+Finished connector holes, J1 1.50 mm, J2/J3/J6 1.20 mm, J5 1.00 mm.
+J5 remains plated and unpopulated. J4 is absent.
+Review hole plating, lead tolerances and insertion clearance.
+
+FR-4 1.60 mm nominal. ENIG. Both faces black mask and white silkscreen.
+Preserve the polarity legends, reversed logo and blank serial field.
+No order code or added marking over wiring instructions or serial field.
+
+L1  main-F_Cu.gbr    70 um
+L2  main-In1_Cu.gbr  35 um
+L3  main-In2_Cu.gbr  35 um
+L4  main-B_Cu.gbr    70 um
+
+Confirm finished copper, dielectric build (0.20 / 0.97 / 0.20 mm nominal),
+board thickness, 20 um minimum hole wall copper and annular rings.
+Keep 2 oz outer and 1 oz inner copper. Require approval for stack changes.
+Minimum drawn track 0.16 mm, minimum different-net plotted gap 0.1649 mm.
+Copper-to-profile design rule 0.40 mm. Minimum via drill 0.30 mm with
+0.15 mm annular ring. Tent vias on both sides. Check 0.13 mm minimum
+via drill edge to top mask opening and 0.20 mm minimum top mask web.
+Review same-net gaps down to 0.05 mm on inner layers for CAM cleanup.
+Run electrical test against the supplied design netlist.
+

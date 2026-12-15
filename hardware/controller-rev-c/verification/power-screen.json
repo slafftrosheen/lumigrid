@@ -1,0 +1,106 @@
+{
+  "model": "Steady-load engineering screen only. See POWER.md for assumptions and bench gates.",
+  "buck_setpoint_v": 3.3267,
+  "boost_setpoint_v": 5.12,
+  "buck_divider_range_v": [
+    3.25942,
+    3.39463
+  ],
+  "boost_divider_range_v": [
+    4.98738,
+    5.30548
+  ],
+  "supervisor_release_screen_v": 4.75,
+  "paths": {
+    "L1_to_ESP32": {
+      "length_mm": 166.0,
+      "resistance_mohm": 146.32
+    },
+    "L1_to_R81": {
+      "length_mm": 86.31,
+      "resistance_mohm": 84.8
+    },
+    "R81_branch_to_U1": {
+      "length_mm": 83.89,
+      "resistance_mohm": 65.92
+    },
+    "L1_to_U9": {
+      "length_mm": 73.53,
+      "resistance_mohm": 64.9
+    },
+    "U9_to_U22": {
+      "length_mm": 40.14,
+      "resistance_mohm": 31.79
+    }
+  },
+  "cases": [
+    {
+      "esp_ma": 500,
+      "other_ma": 25,
+      "aux_ma": 50,
+      "boost_input_ma": 107.86,
+      "buck_output_ma": 632.86,
+      "buck_reserve_ma": 367.14,
+      "u1_low_v": 3.1668,
+      "u9_low_v": 3.2183,
+      "l1_high_v": 3.4483,
+      "u22_low_v": 4.9858,
+      "release_margin_mv": 235.8,
+      "boost_ccm_peak_estimate_ma": 282.86,
+      "inputs": [
+        {
+          "vin": 5,
+          "logic_input_ma": 606.2,
+          "buck_peak_a": 0.73,
+          "ripple_pp_a": 0.194
+        },
+        {
+          "vin": 12,
+          "logic_input_ma": 237.2,
+          "buck_peak_a": 0.855,
+          "ripple_pp_a": 0.445
+        },
+        {
+          "vin": 24,
+          "logic_input_ma": 116.1,
+          "buck_peak_a": 0.9,
+          "ripple_pp_a": 0.535
+        }
+      ]
+    },
+    {
+      "esp_ma": 600,
+      "other_ma": 25,
+      "aux_ma": 100,
+      "boost_input_ma": 215.73,
+      "buck_output_ma": 840.73,
+      "buck_reserve_ma": 159.27,
+      "u1_low_v": 3.1364,
+      "u9_low_v": 3.2049,
+      "l1_high_v": 3.4659,
+      "u22_low_v": 4.9842,
+      "release_margin_mv": 234.2,
+      "boost_ccm_peak_estimate_ma": 390.73,
+      "inputs": [
+        {
+          "vin": 5,
+          "logic_input_ma": 809.4,
+          "buck_peak_a": 0.937,
+          "ripple_pp_a": 0.193
+        },
+        {
+          "vin": 12,
+          "logic_input_ma": 316.7,
+          "buck_peak_a": 1.064,
+          "ripple_pp_a": 0.447
+        },
+        {
+          "vin": 24,
+          "logic_input_ma": 155.0,
+          "buck_peak_a": 1.109,
+          "ripple_pp_a": 0.537
+        }
+      ]
+    }
+  ]
+}
