@@ -1,0 +1,26 @@
+{
+  "prior_sha256": "67156e6a5bc31f5612d4db3b17aa72ca19f379d1576962b2735d88f104099e7a",
+  "board_sha256": "e0e80cc61aaafa1e5bfa7eb57db066e76cdedf0262dd6771514846bcc4202260",
+  "revision": "PCB A / assembly A.1",
+  "component_changes": {
+    "R83": "RT0603BRD0741K2L",
+    "R84": "RT0603BRD0710KL"
+  },
+  "only_value_description_resistance_mpn_changed_on_board": true,
+  "placement_geometry_identical": true,
+  "unchanged_after_removing_timestamps": [
+    "assembly/main-F_Paste.gbr",
+    "fabrication/main-B_Cu.gbr",
+    "fabrication/main-B_Mask.gbr",
+    "fabrication/main-B_Silkscreen.gbr",
+    "fabrication/main-Edge_Cuts.gbr",
+    "fabrication/main-F_Cu.gbr",
+    "fabrication/main-F_Mask.gbr",
+    "fabrication/main-F_Silkscreen.gbr",
+    "fabrication/main-In1_Cu.gbr",
+    "fabrication/main-In2_Cu.gbr",
+    "fabrication/main-NPTH.drl",
+    "fabrication/main-PTH.drl",
+    "verification/main.d356"
+  ]
+}

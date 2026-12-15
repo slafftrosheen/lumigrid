@@ -7,6 +7,7 @@ The firmware implements eight addressable lanes (WS2812 RGB or SK6812 RGBW), eig
 - [First-time setup](docs/GETTING_STARTED.md)
 - [Documentation index](docs/README.md)
 - [Hardware and channel mapping](docs/LED_NODE.md)
+- [Compact Rev A controller PCB, assembly A.1 and prototype files](hardware/controller/) · [Wi-Fi power budget and bench checks](hardware/controller/POWER.md)
 - [API reference](docs/API_REFERENCE.md)
 - [Source-backed audit](docs/SOURCE_OF_TRUTH.md)
 - [Build and contribute](docs/CONTRIBUTING.md)
@@ -21,6 +22,7 @@ The firmware implements eight addressable lanes (WS2812 RGB or SK6812 RGBW), eig
 | Path | Responsibility |
 | --- | --- |
 | `LumigridLedNode/` | ESP-IDF firmware, PlatformIO environments and hardware validation scripts |
+| [`hardware/controller/`](hardware/controller/) | KiCad board, wiring, fabrication, assembly and electrical review for prototype qualification |
 | `lumigrid-lander-main/` | Public site, docs reader, operator dashboard and embedded HTML source |
 | [`lumigrid-pi-display/`](lumigrid-pi-display/) | Raspberry Pi 4 matrix controller, scene playlist, sensor, simulator and local web controls |
 | `docs/` | Shared current guides and historical evidence |

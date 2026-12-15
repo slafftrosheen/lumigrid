@@ -1,0 +1,333 @@
+(footprint "PhoenixContact_SPTAF1_4_3.5_EL_1862068_1x04_P3.50mm"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(locked yes)
+	(layer "F.Cu")
+	(descr "Phoenix Contact 1862068 SPTAF 1/4-3,5-EL; 4 poles; 15.5x11mm; installed height 10.2mm; two pins per pole; 1.1mm drill; 2.2mm copper pads chosen by designer; source: https://www.phoenixcontact.com/en-us/products/printed-circuit-board-terminal-sptaf-1-4-35-el-1862068")
+	(tags "terminal block spring clamp top assembly THT")
+	(property "Reference" "J2"
+		(at -3.4 6.8 90)
+		(layer "F.SilkS")
+		(uuid "fe6cd2e4-9fe7-4e4b-b42b-86821108622c")
+		(effects
+			(font
+				(size 0.8 0.8)
+				(thickness 0.12)
+			)
+		)
+	)
+	(property "Value" "1862068"
+		(at 5.25 9.4 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "32fde19e-d425-4fcf-ab46-a3cbd07ccb8e")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Datasheet" "https://www.phoenixcontact.com/en-us/products/printed-circuit-board-terminal-sptaf-1-4-35-el-1862068"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "6d2f84bf-3bba-4a74-a1b1-1f46aa7db8ae")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "d18ae1fd-e9db-4b57-9b12-aaed7357f6b6")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Path" "J2.Phoenix1862068"
+		(at 0 0 0)
+		(layer "F.SilkS")
+		(hide yes)
+		(uuid "e119a403-044b-4bd9-9741-6e571e431fa7")
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Manufacturer" "Phoenix Contact"
+		(at 0 0 0)
+		(layer "F.SilkS")
+		(hide yes)
+		(uuid "3dad989f-bd3a-42c6-b39e-aec538069a77")
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Mpn" "1862068"
+		(at 0 0 0)
+		(layer "F.SilkS")
+		(hide yes)
+		(uuid "060135bf-8499-47fd-aaee-6a4214833de7")
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(property "Prefix" "J"
+		(at 0 0 0)
+		(layer "F.SilkS")
+		(hide yes)
+		(uuid "01e06c45-de90-40e9-ab6d-250f5f2f44be")
+		(effects
+			(font
+				(size 1.27 1.27)
+				(thickness 0.15)
+			)
+		)
+	)
+	(attr through_hole)
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_rect
+		(start -2.65 -3.15)
+		(end 13.15 8.15)
+		(stroke
+			(width 0.12)
+			(type default)
+		)
+		(fill no)
+		(layer "F.SilkS")
+		(uuid "5727357c-30e0-4c1b-b5cf-304fe9017a77")
+	)
+	(fp_rect
+		(start -3 -3.5)
+		(end 13.5 8.5)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(fill no)
+		(layer "F.CrtYd")
+		(uuid "147df3d2-8ad0-44a3-81a3-6c261ee063a3")
+	)
+	(fp_line
+		(start 0 -3)
+		(end -0.35 -2.5)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "934f93e9-87d0-4224-a377-ef9433520d98")
+	)
+	(fp_line
+		(start 0 -3)
+		(end 0.35 -2.5)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "1e667fb0-f688-405f-95a5-d799e3af7fa3")
+	)
+	(fp_line
+		(start 0 -1.8)
+		(end 0 -3)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "6ad18e64-ff4f-4d7c-9e7b-1199ff178c4a")
+	)
+	(fp_line
+		(start 3.5 -3)
+		(end 3.15 -2.5)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "e78b0e82-c761-4b19-9ebb-da869c8fedfc")
+	)
+	(fp_line
+		(start 3.5 -3)
+		(end 3.85 -2.5)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "1403ad10-bec8-46fb-97b6-618b5220d261")
+	)
+	(fp_line
+		(start 3.5 -1.8)
+		(end 3.5 -3)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "41f16251-6a03-4eb1-8bbd-d99fa2730efc")
+	)
+	(fp_line
+		(start 7 -3)
+		(end 6.65 -2.5)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "03f4cc01-0894-4ee6-a4e0-e0f8a3960a3a")
+	)
+	(fp_line
+		(start 7 -3)
+		(end 7.35 -2.5)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "fec7fdcb-673b-406d-9d0a-c2b7801cb435")
+	)
+	(fp_line
+		(start 7 -1.8)
+		(end 7 -3)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "5dc35438-65d9-4eab-9d48-48acd85964cf")
+	)
+	(fp_line
+		(start 10.5 -3)
+		(end 10.15 -2.5)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "427cd383-e35b-4ea9-aee9-eb8f47ea26f2")
+	)
+	(fp_line
+		(start 10.5 -3)
+		(end 10.85 -2.5)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "75138c01-fea4-4ebf-9caf-425da760a78b")
+	)
+	(fp_line
+		(start 10.5 -1.8)
+		(end 10.5 -3)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "b7f4d447-1cdb-4ab8-a363-ddb94783f577")
+	)
+	(fp_rect
+		(start -2.5 -3)
+		(end 13 8)
+		(stroke
+			(width 0.1)
+			(type default)
+		)
+		(fill no)
+		(layer "F.Fab")
+		(uuid "f35306f4-f0ec-4f22-80f5-fe664c7468a3")
+	)
+	(fp_text user "${REFERENCE}"
+		(at 5.25 2.5 0)
+		(layer "F.Fab")
+		(uuid "b7a6f739-e7eb-42f0-b1df-2c328f3c092b")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(pad "1" thru_hole rect
+		(at 0 0)
+		(size 2.2 2.2)
+		(drill 1.1)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "a6ec035a-d09f-4484-8e74-b4d91e727808")
+	)
+	(pad "1" thru_hole circle
+		(at 0 5)
+		(size 2.2 2.2)
+		(drill 1.1)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "c075e4d1-38c0-4556-881e-72d12ca4c464")
+	)
+	(pad "2" thru_hole circle
+		(at 3.5 0)
+		(size 2.2 2.2)
+		(drill 1.1)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "3cdecb6f-5578-4d16-b0bb-0741a0258a1b")
+	)
+	(pad "2" thru_hole circle
+		(at 3.5 5)
+		(size 2.2 2.2)
+		(drill 1.1)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "ce8f0f9e-3b6f-46ff-9965-0cf1ae3436c4")
+	)
+	(pad "3" thru_hole circle
+		(at 7 0)
+		(size 2.2 2.2)
+		(drill 1.1)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "a9d5ab4b-4f75-48fb-9e1e-31eeca75bd65")
+	)
+	(pad "3" thru_hole circle
+		(at 7 5)
+		(size 2.2 2.2)
+		(drill 1.1)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "ce848c20-73ed-48a2-adb7-33523fd40e08")
+	)
+	(pad "4" thru_hole circle
+		(at 10.5 0)
+		(size 2.2 2.2)
+		(drill 1.1)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "306f8d5d-6abf-47b4-be67-442576badc27")
+	)
+	(pad "4" thru_hole circle
+		(at 10.5 5)
+		(size 2.2 2.2)
+		(drill 1.1)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "66067e87-1e17-44c5-b98f-bba6ffc00168")
+	)
+	(embedded_fonts no)
+)

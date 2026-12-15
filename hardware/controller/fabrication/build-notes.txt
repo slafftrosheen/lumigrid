@@ -1,0 +1,32 @@
+LUMIGRID COMPACT REV A  /  BARE BOARD PROCESS REVIEW
+Assembly A.1 uses precision R83 and R84. See the matching BOM.
+KiCad board SHA-256 e0e80cc61aaafa1e5bfa7eb57db066e76cdedf0262dd6771514846bcc4202260
+
+Use main-Edge_Cuts.gbr centerline for the finished profile, 50.00 x 93.00 mm.
+The raw KiCad job bounding box includes a 0.05 mm outline stroke.
+Gerber X2 and metric decimal Excellon share the same absolute origin.
+332 plated round holes, including 276 vias. No NPTH or slots.
+
+FR-4, nominal 1.60 mm, ENIG, black solder mask both faces, white legend on both faces.
+Top to bottom, finished copper
+  L1  main-F_Cu.gbr    70 um
+  L2  main-In1_Cu.gbr  35 um
+  L3  main-In2_Cu.gbr  35 um
+  L4  main-B_Cu.gbr    70 um
+Nominal dielectric thicknesses are 0.20 / 0.97 / 0.20 mm.
+Confirm finished board thickness, dielectric construction and copper weights.
+Do not substitute a different copper weight without engineering review.
+
+Review 0.15 mm minimum trace width, 0.16 mm minimum signal clearance,
+0.40 mm copper-to-profile distance and 0.15 mm minimum via annular ring.
+Minimum drilled via 0.30 mm. Tent vias both sides. Check tenting and mask
+registration at the 0.12 mm minimum via drill edge to top mask opening.
+The minimum measured web between top mask openings is 0.20 mm.
+Some adjacent via lands on the same net have gaps down to 0.05 mm on
+inner layers. Confirm same-net cleanup and antipad clearances during CAM.
+Confirm plated connector hole sizes and annular rings before fabrication.
+Use both silkscreen Gerbers as supplied. The back is already oriented
+for viewing from the solder side. Preserve the white reversed logo,
+connector labels and serial field. Check print resolution and via tenting
+under the legend. No extra ink colors are required.
+Request electrical testing against the design netlist.

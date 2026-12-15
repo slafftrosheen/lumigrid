@@ -1,0 +1,30 @@
+{
+  "brand_kit": "Reclame Fabriek",
+  "source": "Picsart",
+  "logo": "Reversed logo — white (dark & photo backgrounds)",
+  "logo_asset_id": "ca95e96d-50f7-46e1-9ef8-c3358808a9da",
+  "logo_width_mm": 18.35,
+  "fonts": [
+    "Barlow Condensed SemiBold",
+    "Barlow Regular"
+  ],
+  "logical_connector_pins_labeled_per_face": 30,
+  "prior_board_sha256": "b2aed01ba005bb85f4d62aa6a7f9ecf337ce9831916a14ef7b2d954850e6d3ad",
+  "branded_board_sha256": "67156e6a5bc31f5612d4db3b17aa72ca19f379d1576962b2735d88f104099e7a",
+  "unchanged_after_removing_timestamps": [
+    "fabrication/main-F_Cu.gbr",
+    "fabrication/main-In1_Cu.gbr",
+    "fabrication/main-In2_Cu.gbr",
+    "fabrication/main-B_Cu.gbr",
+    "fabrication/main-F_Mask.gbr",
+    "fabrication/main-B_Mask.gbr",
+    "fabrication/main-Edge_Cuts.gbr",
+    "fabrication/main-PTH.drl",
+    "fabrication/main-NPTH.drl",
+    "assembly/main-F_Paste.gbr",
+    "assembly/top-position.csv",
+    "assembly/bom.csv",
+    "assembly/through-hole.csv",
+    "default.net"
+  ]
+}
