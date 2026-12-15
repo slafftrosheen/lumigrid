@@ -29,7 +29,9 @@ See the [connector pinout](assembly/connector-pinout.csv) for all 30 logical con
 
 ## JLCPCB assembly uploads
 
-Use the [JLCPCB BOM](assembly/LumiGrid-RevA1-JLCPCB-BOM.xlsx) and [JLCPCB CPL](assembly/LumiGrid-RevA1-JLCPCB-CPL.xlsx) together with the Rev A fabrication archive. These are separate uploads for a complete assembly with 105 SMT parts and six through-hole connectors on top. The workbooks follow the supplied [BOM](https://jlcpcb.com/help/article/bill-of-materials-for-pcb-assembly) and [placement](https://jlcpcb.com/help/article/pick-place-file-for-pcb-assembly) formats. Both cover the same 111 designators.
+Upload the [JLCPCB BOM](assembly/LumiGrid-RevA1-JLCPCB-BOM.xlsx) and [CPL.csv](assembly/CPL.csv) separately with the Rev A fabrication archive. Download the raw CSV and upload it directly so that Excel regional settings cannot change its decimal points or commas. The coordinates are numeric millimeters. The [Excel CPL](assembly/LumiGrid-RevA1-JLCPCB-CPL.xlsx) contains the same placements in the sample workbook format. Use only one CPL.
+
+The [BOM](https://jlcpcb.com/help/article/bill-of-materials-for-pcb-assembly) and [placement list](https://jlcpcb.com/help/article/pick-place-file-for-pcb-assembly) cover the same 111 designators, including 105 surface-mount parts and six through-hole connectors on top. The nearest centers are 1.70 mm apart (R81 and R82).
 
 The BOM contains 34 verified catalog codes across 38 lines. Check availability and the manufacturer's part number for each selection. U5 uses the [PCA9685PW,118 reel option](https://jlcpcb.com/partdetail/NXPSemicon-PCA9685PW118/C2678753). Confirm [R83](https://www.lcsc.com/product-detail/C705776.html) and [R84](https://www.lcsc.com/product-detail/C95204.html) separately from the standard 1% resistors. Four optional code fields remain blank pending exact sourcing.
 
