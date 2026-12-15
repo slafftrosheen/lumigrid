@@ -27,6 +27,21 @@ See the [connector pinout](assembly/connector-pinout.csv) for all 30 logical con
 - **[Assembly A.1 archive](LumiGrid-RevA1-assembly.zip)** contains the [build instructions](assembly/README.txt), [BOM](assembly/bom.csv), [top SMT positions](assembly/top-position.csv), [through-hole list](assembly/through-hole.csv), [placement map](assembly/top-map.svg), front paste Gerber, pinout and silkscreen proof. The assembly uses 38 manufacturer part numbers across 105 top SMT and six through-hole placements. The position file uses millimeters from the upper left of the board, positive X right and negative Y down. Confirm machine rotations, connector orientation, polarized parts, paste apertures and panel fiducials with the assembler.
 - **[Electrical test netlist](verification/main.d356)** is the KiCad IPC-D-356A export. The SHA-256 manifest in `verification/` identifies the routed source, reports and manufacturing packages.
 
+## JLCPCB assembly uploads
+
+Use the [JLCPCB BOM](assembly/LumiGrid-RevA1-JLCPCB-BOM.xlsx) and [JLCPCB CPL](assembly/LumiGrid-RevA1-JLCPCB-CPL.xlsx) together with the Rev A fabrication archive. These are separate uploads for a complete assembly with 105 SMT parts and six through-hole connectors on top. The workbooks follow the supplied [BOM](https://jlcpcb.com/help/article/bill-of-materials-for-pcb-assembly) and [placement](https://jlcpcb.com/help/article/pick-place-file-for-pcb-assembly) formats. Both cover the same 111 designators.
+
+The BOM contains 34 verified catalog codes across 38 lines. Check availability and the manufacturer's part number for each selection. U5 uses the [PCA9685PW,118 reel option](https://jlcpcb.com/partdetail/NXPSemicon-PCA9685PW118/C2678753). Confirm [R83](https://www.lcsc.com/product-detail/C705776.html) and [R84](https://www.lcsc.com/product-detail/C95204.html) separately from the standard 1% resistors. Four optional code fields remain blank pending exact sourcing.
+
+| Designators | Required manufacturer and part | Per board |
+| --- | --- | ---: |
+| D1 | STMicroelectronics SMBJ28CA | 1 |
+| J3, J4 | Phoenix Contact 1862107 | 2 |
+| L1 | Würth Elektronik 74437324082, 8.2 µH | 1 |
+| L2 | Würth Elektronik 74404024022, 2.2 µH | 1 |
+
+Use the Gerber origin at the upper left. Negative Y is intentional. The CPL uses component centers in mm, including the centers of the six connector body outlines in place of their pin 1 origins. Angles are KiCad rotations expressed counterclockwise from 0 to 359 degrees. Confirm the assembler's zero-angle convention in the placement preview against the [top map](assembly/top-map.svg), especially Q1–Q8, D2, the ICs, the module antenna connector and terminal openings. Resolve the five parts above and review through-hole assembly before approving the order.
+
 ## Verification
 
 - KiCad 10.0.8 reported **zero unconnected items and zero violations** with all configured severities, all track errors and refilled zones. See [DRC](verification/kicad-drc.json) for the inherited ignored checks. No rule or exclusion was added. The original PWM_P6, PWM_P7, DATA_A6, DATA_A7 and DATA_A8 opens are closed.
