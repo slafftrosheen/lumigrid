@@ -7,6 +7,7 @@ The firmware implements eight addressable lanes (WS2812 RGB or SK6812 RGBW), eig
 - [First-time setup](docs/GETTING_STARTED.md)
 - [Documentation index](docs/README.md)
 - [Hardware and channel mapping](docs/LED_NODE.md)
+- [Compact Rev B controller, screw terminals and JLCPCB files](hardware/controller-rev-b/) · [Power analysis and first-article tests](hardware/controller-rev-b/POWER.md)
 - [Compact Rev A controller PCB, assembly A.1 and prototype files](hardware/controller/) · [Wi-Fi power budget and bench checks](hardware/controller/POWER.md)
 - [API reference](docs/API_REFERENCE.md)
 - [Source-backed audit](docs/SOURCE_OF_TRUTH.md)
