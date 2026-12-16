@@ -1,6 +1,14 @@
 # LED node hardware contract
 
-The firmware targets ESP32 `esp32dev` with 8 MB flash. Its canonical topology is 16 channels: A1–A8 addressable and P1–P8 independent PWM dimmers. The PCA9685 has more chip outputs than the eight exposed by LumiGrid.
+Both profiles target an ESP32 with 8 MB flash. Check the PCB revision before programming.
+
+## Compact Rev E
+
+Build with `pio run -e rev-e`. A1–A5 use GPIO16, 4, 17, 18 and 19. P1–P5 use GPIO23, 26, 27, 32 and 33. GPIO25 HIGH inhibits PWM. GPIO21 and GPIO22 remain available for shield I²C. The device retains 16 configuration slots for compatibility. Only indices 0–4 and 8–12 can be enabled. See the [Rev E wiring and assembly files](https://github.com/slafftrosheen/lumigrid/tree/main/hardware/controller-rev-e).
+
+## Earlier 8 + 8 boards
+
+The `factory` environment exposes A1–A8 and P1–P8 with an external PCA9685.
 
 | Output | GPIO / interface |
 | --- | --- |

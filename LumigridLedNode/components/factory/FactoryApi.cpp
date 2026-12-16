@@ -487,7 +487,7 @@ esp_err_t post_lane(httpd_req_t* request) {
     uint32_t duration_ms = 10'000;
 
     const bool valid =
-        json_u8(root, "lane", 0, 7, lane) &&
+        json_u8(root, "lane", 0, MAX_RMT_LANES - 1, lane) &&
         json_u8(root, "red", 0, 255, red) &&
         json_u8(root, "green", 0, 255, green) &&
         json_u8(root, "blue", 0, 255, blue) &&
@@ -539,7 +539,7 @@ esp_err_t post_pwm(httpd_req_t* request) {
     uint32_t duration_ms = 5000;
 
     const bool valid =
-        json_u8(root, "channel", 0, 7, channel) &&
+        json_u8(root, "channel", 0, MAX_PWM_CHANNELS - 1, channel) &&
         json_u16(root, "duty", 0, 4095, duty) &&
         (!cJSON_HasObjectItem(root, "durationMs") ||
          json_u32(root, "durationMs", 1, LG_FACTORY_MAX_TEST_MS, duration_ms));
@@ -737,7 +737,7 @@ esp_err_t get_factory_test_report(httpd_req_t* request) {
 
     cJSON* root = cJSON_CreateObject();
     cJSON* addr_arr = cJSON_CreateArray();
-    for (int i = 0; i < 8; ++i) {
+    for (int i = 0; i < MAX_RMT_LANES; ++i) {
         cJSON* ch_obj = cJSON_CreateObject();
         cJSON_AddNumberToObject(ch_obj, "channel", i);
         cJSON_AddBoolToObject(ch_obj, "tested", report.addressable[i].tested);
@@ -748,7 +748,7 @@ esp_err_t get_factory_test_report(httpd_req_t* request) {
     cJSON_AddItemToObject(root, "addressable", addr_arr);
 
     cJSON* pwm_arr = cJSON_CreateArray();
-    for (int i = 0; i < 8; ++i) {
+    for (int i = 0; i < MAX_PWM_CHANNELS; ++i) {
         cJSON* ch_obj = cJSON_CreateObject();
         cJSON_AddNumberToObject(ch_obj, "channel", i + 8);
         cJSON_AddBoolToObject(ch_obj, "tested", report.pwm[i].tested);
@@ -1189,6 +1189,7 @@ esp_err_t get_diagnostics_output(httpd_req_t* request) {
     uint32_t i2c_hz = 100000;
     uint32_t pwm_hz = 1017;
     bool oe_enabled = false;
+    PcaDiagnostics pca_diag{};
     uint32_t pwm_commit_failures = 0;
 
     uint32_t target_period_us = 25000;
@@ -1200,7 +1201,7 @@ esp_err_t get_diagnostics_output(httpd_req_t* request) {
         auto* signage = api_ptr->signage();
         const auto& ctrl = signage->controller();
         const auto commit_m = ctrl.commit_metrics();
-        const auto pca_diag = ctrl.pwm().diagnostics();
+        pca_diag = ctrl.pwm_diagnostics();
         const auto frame_m = signage->frame_timing_metrics();
 
         for (size_t lane = 0; lane < AddressableDriver::kLanes; ++lane) {
@@ -1237,6 +1238,8 @@ esp_err_t get_diagnostics_output(httpd_req_t* request) {
     cJSON_AddItemToObject(root, "addressable", addr);
 
     cJSON* pwm = cJSON_CreateObject();
+    cJSON_AddStringToObject(pwm, "backend", OutputCapabilities::kPwmBackend);
+    cJSON_AddNumberToObject(pwm, "channels", MAX_PWM_CHANNELS);
     cJSON_AddBoolToObject(pwm, "available", pwm_available);
     cJSON_AddNumberToObject(pwm, "address", pwm_address);
     cJSON_AddNumberToObject(pwm, "i2cHz", i2c_hz);
@@ -1244,7 +1247,12 @@ esp_err_t get_diagnostics_output(httpd_req_t* request) {
     cJSON_AddBoolToObject(pwm, "oeEnabled", oe_enabled);
     cJSON_AddNumberToObject(pwm, "commitFailures", pwm_commit_failures);
     if (api_ptr && api_ptr->signage()) {
-        const auto pca_d = api_ptr->signage()->controller().pwm().diagnostics();
+        const auto& pca_d = pca_diag;
+#ifdef LUMIGRID_REV_E
+        auto* duty = cJSON_AddArrayToObject(pwm, "duty12");
+        for (auto value : pca_d.duty_readback)
+            cJSON_AddItemToArray(duty, cJSON_CreateNumber(value));
+#endif
         cJSON_AddBoolToObject(pwm, "healthy", pca_d.healthy);
         cJSON_AddBoolToObject(pwm, "recoveryRequired", pca_d.recovery_required);
         cJSON_AddStringToObject(pwm, "lastFaultKind", pca_fault_kind_name(pca_d.last_fault_kind));
@@ -4107,9 +4115,11 @@ esp_err_t get_device_config(httpd_req_t* request) {
     cJSON* limits = cJSON_CreateObject();
     cJSON_AddNumberToObject(limits, "maxPowerMw", kMaxGlobalPowerMw);
     cJSON_AddNumberToObject(limits, "maxChannelPowerMw", kMaxChannelPowerMw);
-    cJSON_AddNumberToObject(limits, "maxPixelsPerChannel", 512);
+    cJSON_AddNumberToObject(limits, "maxPixelsPerChannel", MAX_PIXELS);
     cJSON_AddNumberToObject(limits, "maxGroups", 8);
-    cJSON_AddNumberToObject(limits, "maxChannels", 16);
+    cJSON_AddNumberToObject(limits, "maxChannels", kChannelCount);
+    cJSON_AddNumberToObject(limits, "pixelLanes", MAX_RMT_LANES);
+    cJSON_AddNumberToObject(limits, "pwmChannels", MAX_PWM_CHANNELS);
     cJSON_AddNumberToObject(limits, "maxDmxUniverse", 63999);
     cJSON_AddItemToObject(response, "limits", limits);
 
@@ -4127,7 +4137,8 @@ esp_err_t get_device_config(httpd_req_t* request) {
         cJSON_AddStringToObject(ch, "port", port);
         cJSON_AddStringToObject(ch, "kind", hw.kind == ChannelKind::Addressable ? "addressable" : "pwm");
         cJSON_AddNumberToObject(ch, "hardwareId", hw.hardware_id);
-        if (hw.kind == ChannelKind::Addressable) {
+        cJSON_AddBoolToObject(ch, "present", channel_present(i));
+        if (hw.gpio >= 0) {
             cJSON_AddNumberToObject(ch, "gpio", hw.gpio);
         }
         cJSON_AddBoolToObject(ch, "configured", is_configured);
@@ -4372,6 +4383,10 @@ bool parse_and_validate_device_config(const cJSON* root, const DeviceConfig& cur
             if (en_j) {
                 if (!cJSON_IsBool(en_j)) {
                     snprintf(err_code, err_len, "invalid_field_channel_enabled");
+                    return false;
+                }
+                if (cJSON_IsTrue(en_j) && !channel_present(ch_idx)) {
+                    snprintf(err_code, err_len, "channel_not_present");
                     return false;
                 }
                 out_cfg.channels[ch_idx].enabled = cJSON_IsTrue(en_j);
@@ -5304,7 +5319,8 @@ esp_err_t get_channels(httpd_req_t* request) {
         cJSON_AddStringToObject(ch, "port", port);
         cJSON_AddStringToObject(ch, "kind", hw.kind == ChannelKind::Addressable ? "addressable" : "pwm");
         cJSON_AddNumberToObject(ch, "hardwareId", hw.hardware_id);
-        if (hw.kind == ChannelKind::Addressable) {
+        cJSON_AddBoolToObject(ch, "present", channel_present(i));
+        if (hw.gpio >= 0) {
             cJSON_AddNumberToObject(ch, "gpio", hw.gpio);
         }
         cJSON_AddBoolToObject(ch, "configured", configured);
@@ -8276,7 +8292,7 @@ struct WsBroadcastArg {
 // declares schema + lane count + samples-per-lane; the frontend must treat
 // sample indices as preview samples, never physical pixel indices.
 static constexpr uint8_t  kPreviewSchema          = 2;
-static constexpr uint8_t  kPreviewLanes           = 8;
+static constexpr uint8_t  kPreviewLanes           = MAX_RMT_LANES;
 static constexpr uint16_t kPreviewSamplesPerLane  = 64;
 static constexpr size_t   kPreviewHeaderBytes     = 4;
 static constexpr size_t   kPreviewLaneBytes       = kPreviewSamplesPerLane * 3;

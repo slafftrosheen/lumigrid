@@ -4,6 +4,8 @@ The target is `esp32dev` with **8 MB flash**. Verify the actual board and wiring
 
 ## Build
 
+**Rev E requires `pio run -e rev-e`.** Follow the [Rev E installation and Wi-Fi test guide](https://github.com/slafftrosheen/lumigrid/blob/main/LumigridLedNode/REV_E.md) for first programming. The `factory` examples below apply only to earlier 8 + 8 boards. The two profiles use different GPIO assignments.
+
 Install web dependencies first: firmware builds use the embedded asset generator.
 
 ```powershell

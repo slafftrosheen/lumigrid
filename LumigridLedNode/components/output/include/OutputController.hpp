@@ -2,7 +2,7 @@
 #include <atomic>
 #include <functional>
 #include "AddressableDriver.hpp"
-#include "Pca9685Driver.hpp"
+#include "PwmDriver.hpp"
 #include "SignageTypes.hpp"
 #include "PowerModel.hpp"
 
@@ -23,7 +23,7 @@ inline const char* output_fault_domain_name(OutputFaultDomain d) {
     switch (d) {
         case OutputFaultDomain::None: return "none";
         case OutputFaultDomain::AddressableRmt: return "addressable_rmt";
-        case OutputFaultDomain::PcaI2c: return "pca_i2c";
+        case OutputFaultDomain::PcaI2c: return board::kPwmCount == 5 ? "ledc" : "pca_i2c";
         case OutputFaultDomain::Topology: return "topology";
         case OutputFaultDomain::Safety: return "safety";
         default: return "unknown";
@@ -47,7 +47,7 @@ public:
     OutputTransaction& operator=(OutputTransaction&& other) noexcept;
 
     AddressableDriver& pixels();
-    Pca9685Driver& pwm();
+    PwmDriver& pwm();
 
     esp_err_t commit(const OutputPowerRequest* power_request = nullptr);
     esp_err_t abort();
@@ -131,7 +131,7 @@ struct OutputTopologySnapshot {
     uint32_t generation = 0;
 };
 
-/// Controls all output hardware (addressable LEDs + PCA9685 PWM).
+/// Controls all output hardware (addressable LEDs + PWM).
 ///
 /// Thread-safety: All physical output commits MUST pass the try_commit() safety gate.
 /// Mutex synchronization protects driver access. Controlled transaction API ensures RAII locking.
@@ -155,7 +155,8 @@ public:
     OutputFaultDomain last_fault_domain() const { return last_fault_domain_.load(std::memory_order_acquire); }
     void clear_fault_domain() { last_fault_domain_.store(OutputFaultDomain::None, std::memory_order_release); }
     
-    RmtDiagnostics rmt_diagnostics() const { return pixels_.diagnostics(); }
+    RmtDiagnostics rmt_diagnostics() const { return read_locked([this] { return pixels_.diagnostics(); }); }
+    PcaDiagnostics pwm_diagnostics() const { return read_locked([this] { return pwm_.diagnostics(); }); }
 
     BlackoutResult blackout();
 
@@ -219,14 +220,14 @@ public:
     uint32_t last_commit_time_ms() const { return last_commit_time_ms_.load(std::memory_order_acquire); }
     BlackoutResult last_blackout_result() const { return last_blackout_result_; }
 
-    OutputCommitMetrics commit_metrics() const { return commit_metrics_; }
+    OutputCommitMetrics commit_metrics() const { return read_locked([this] { return commit_metrics_; }); }
     OutputPowerDiagnostics power_diagnostics() const;
 
     AddressableDriver& pixels() { return pixels_; }
     const AddressableDriver& pixels() const { return pixels_; }
 
-    Pca9685Driver& pwm() { return pwm_; }
-    const Pca9685Driver& pwm() const { return pwm_; }
+    PwmDriver& pwm() { return pwm_; }
+    const PwmDriver& pwm() const { return pwm_; }
 
     /// Acquire the output mutex with contention tracking.
     void lock();
@@ -250,7 +251,18 @@ private:
 
     DeviceConfig power_cfg_{};
     AddressableDriver pixels_;
-    Pca9685Driver pwm_;
+    // Polling diagnostics over Wi-Fi must not race a frame update on core 1.
+    template<class Reader>
+    auto read_locked(Reader read) const -> decltype(read()) {
+        if (!mutex_) return read();
+        auto* self = const_cast<OutputController*>(this);
+        self->lock();
+        auto snapshot = read();
+        self->unlock();
+        return snapshot;
+    }
+
+    PwmDriver pwm_;
     SemaphoreHandle_t mutex_ = nullptr;
     // Only the final GPIO enable and immediate stop latch share this short
     // critical section. Never hold it across I2C, RMT, or a blocking mutex.

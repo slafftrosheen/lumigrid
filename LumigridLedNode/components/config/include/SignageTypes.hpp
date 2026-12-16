@@ -19,7 +19,7 @@ struct BrandColor {
 constexpr uint16_t MAX_FIXTURE_PIXELS = 256;
 constexpr uint16_t MAX_PIXELS = MAX_FIXTURE_PIXELS;
 constexpr uint8_t MAX_RMT_LANES = OutputCapabilities::kRmtLanes;
-constexpr uint8_t MAX_PWM_CHANNELS = OutputCapabilities::kPca9685Channels;
+constexpr uint8_t MAX_PWM_CHANNELS = OutputCapabilities::kPwmChannels;
 
 // ──────────────────────────── Channel Topology (Hardware Truth) ───────
 

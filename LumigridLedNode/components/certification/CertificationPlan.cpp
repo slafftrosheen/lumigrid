@@ -58,6 +58,7 @@ static constexpr CertificationTestDefinition kPlanTests[] = {
     { "ADDR-A5", "ADDRESSABLE OUTPUTS", "Addressable Channel A5 Full Sequence",
       EvidenceSource::OperatorObservation, RequirementLevel::Required, RequirementLevel::Required, RequirementLevel::Required,
       300000, 0.0f, 0.0f, "" },
+#ifndef LUMIGRID_REV_E
     { "ADDR-A6", "ADDRESSABLE OUTPUTS", "Addressable Channel A6 Full Sequence",
       EvidenceSource::OperatorObservation, RequirementLevel::Required, RequirementLevel::Required, RequirementLevel::Required,
       300000, 0.0f, 0.0f, "" },
@@ -68,6 +69,7 @@ static constexpr CertificationTestDefinition kPlanTests[] = {
       EvidenceSource::OperatorObservation, RequirementLevel::Required, RequirementLevel::Required, RequirementLevel::Required,
       300000, 0.0f, 0.0f, "" },
 
+#endif
     { "ADDR-XTALK", "ADDRESSABLE OUTPUTS", "Addressable Crosstalk Isolation",
       EvidenceSource::OperatorObservation, RequirementLevel::Optional, RequirementLevel::Required, RequirementLevel::Required,
       300000, 0.0f, 0.0f, "" },
@@ -88,6 +90,7 @@ static constexpr CertificationTestDefinition kPlanTests[] = {
     { "PWM-P5", "PWM OUTPUTS", "PWM Channel P5 Stepped Duty & Inhibit",
       EvidenceSource::OperatorObservation, RequirementLevel::Required, RequirementLevel::Required, RequirementLevel::Required,
       300000, 50.0f, 3.0f, "percent" },
+#ifndef LUMIGRID_REV_E
     { "PWM-P6", "PWM OUTPUTS", "PWM Channel P6 Stepped Duty & Inhibit",
       EvidenceSource::OperatorObservation, RequirementLevel::Required, RequirementLevel::Required, RequirementLevel::Required,
       300000, 50.0f, 3.0f, "percent" },
@@ -98,6 +101,7 @@ static constexpr CertificationTestDefinition kPlanTests[] = {
       EvidenceSource::OperatorObservation, RequirementLevel::Required, RequirementLevel::Required, RequirementLevel::Required,
       300000, 50.0f, 3.0f, "percent" },
 
+#endif
     { "PWM-XTALK", "PWM OUTPUTS", "PWM Crosstalk & Inactive Port Inhibit",
       EvidenceSource::OperatorObservation, RequirementLevel::Optional, RequirementLevel::Required, RequirementLevel::Required,
       300000, 0.0f, 0.0f, "" },

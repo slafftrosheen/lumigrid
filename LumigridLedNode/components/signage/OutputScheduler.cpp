@@ -18,6 +18,7 @@ esp_err_t OutputScheduler::schedule(
             continue;
         }
 
+        if (!channel_present(ch)) return ESP_ERR_INVALID_ARG;
         const auto hw = channel_hardware(ch);
         if (hw.kind == ChannelKind::Addressable) {
             if (ccfg.pixel_count == 0 || ccfg.pixel_count > MAX_PIXELS ||

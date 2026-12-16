@@ -25,7 +25,15 @@ esp_err_t force_outputs_safe_early() {
     s_diag.pca_oe_high_at_bootstrap = first_error == ESP_OK && gpio_get_level(kPcaOe) == 1;
     if (first_error == ESP_OK && !s_diag.pca_oe_high_at_bootstrap) first_error = ESP_FAIL;
 
-    // 2. Drive all 8 ALED pins LOW so they do not float before RMT takes ownership
+#ifdef LUMIGRID_REV_E
+    for (auto pin : kPwmPins) {
+        const auto err = make_safe_pin(pin, 0);
+        if (first_error == ESP_OK && err != ESP_OK) first_error = err;
+        if (first_error == ESP_OK && gpio_get_level(pin) != 0) first_error = ESP_FAIL;
+    }
+#endif
+
+    // 2. Drive all ALED pins LOW so they do not float before RMT takes ownership
     s_diag.aled_low_mask = 0;
     for (uint8_t i = 0; i < kAledCount; ++i) {
         gpio_num_t pin = kAledPins[i];

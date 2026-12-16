@@ -18,6 +18,7 @@ enum class PcaFaultKind : uint8_t {
     RegisterVerificationFailed,
     RecoveryFailed,
     OutputGateFailed,
+    LedcError,
 };
 
 inline const char* pca_fault_kind_name(PcaFaultKind k) {
@@ -30,6 +31,7 @@ inline const char* pca_fault_kind_name(PcaFaultKind k) {
         case PcaFaultKind::SclStuckLow: return "scl_stuck_low";
         case PcaFaultKind::RegisterVerificationFailed: return "register_verification_failed";
         case PcaFaultKind::RecoveryFailed: return "recovery_failed";
+        case PcaFaultKind::LedcError: return "ledc_error";
         case PcaFaultKind::OutputGateFailed: return "output_gate_failed";
         default: return "unknown";
     }
@@ -41,6 +43,9 @@ struct PcaBusState {
 };
 
 struct PcaDiagnostics {
+#ifdef LUMIGRID_REV_E
+    std::array<uint32_t, MAX_PWM_CHANNELS> duty_readback{};
+#endif
     bool initialized = false;
     bool outputs_enabled = false;
     bool healthy = true;

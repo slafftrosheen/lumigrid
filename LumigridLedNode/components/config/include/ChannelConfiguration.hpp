@@ -15,6 +15,7 @@ namespace lg {
  * Channel name is metadata only and does NOT make a channel configured.
  */
 inline bool channel_is_configured(uint8_t channel_index, const ChannelConfig& cfg) {
+    if (!channel_present(channel_index)) return false;
     if (channel_index < 8) {
         return cfg.pixel_count > 0 || cfg.enabled || cfg.dmx_start_channel > 0 || cfg.max_milliwatts > 0;
     }

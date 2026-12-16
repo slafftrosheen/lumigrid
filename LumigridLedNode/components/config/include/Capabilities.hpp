@@ -11,7 +11,7 @@ namespace lg {
 struct CapabilitiesManifest {
     static constexpr uint8_t kSchema = 1;
     static constexpr uint8_t kPixelLanes = OutputCapabilities::kRmtLanes;
-    static constexpr uint8_t kPwmChannels = OutputCapabilities::kPca9685Channels;
+    static constexpr uint8_t kPwmChannels = OutputCapabilities::kPwmChannels;
     static constexpr uint8_t kZones = 8;
     static constexpr uint8_t kLayersPerZone = 3;
     static constexpr uint8_t kPresets = kMaxPresets;

@@ -92,91 +92,91 @@ authoritative, including state-dependent guards.
 
 | Method | Path | Direct role guard | Handler | Source line |
 | --- | --- | --- | --- | --- |
-| GET | `/api/v1/factory/status` | Installer | `get_status` | 8366 |
-| POST | `/api/v1/factory/effect` | Installer | `post_effect` | 8367 |
-| POST | `/api/v1/factory/lane` | Installer | `post_lane` | 8368 |
-| POST | `/api/v1/factory/pwm` | Installer | `post_pwm` | 8369 |
-| POST | `/api/v1/factory/abort` | Installer | `post_abort` | 8370 |
-| POST | `/api/v1/factory/auto-loop` | Installer | `post_auto_loop` | 8371 |
-| POST | `/api/v1/factory/test/start` | Installer | `post_factory_test_start` | 8372 |
-| POST | `/api/v1/factory/test/confirm` | Installer | `post_factory_test_confirm` | 8373 |
-| POST | `/api/v1/factory/test/abort` | Installer | `post_factory_test_abort` | 8374 |
-| GET | `/api/v1/factory/test/report` | Operator | `get_factory_test_report` | 8375 |
-| POST | `/api/v1/factory/burn-in/start` | Installer | `post_factory_burn_in_start` | 8376 |
-| POST | `/api/v1/factory/burn-in/stop` | Installer | `post_factory_burn_in_stop` | 8377 |
-| GET | `/api/v1/factory/boot-safe` | Installer | `get_boot_safe_verify` | 8378 |
-| GET | `/ws` | Handler-specific; inspect source | `ws_handler` | 8383 |
-| GET | `/` | Handler-specific; inspect source | `serve_dashboard` | 8385 |
-| GET | `/index.html` | Handler-specific; inspect source | `serve_dashboard` | 8386 |
-| GET | `/dashboard` | Handler-specific; inspect source | `serve_dashboard` | 8387 |
-| GET | `/favicon.ico` | Handler-specific; inspect source | `get_favicon` | 8388 |
-| OPTIONS | `/api/v1/*` | Handler-specific; inspect source | `options_handler` | 8389 |
-| GET | `/api/v1/info` | Handler-specific; inspect source | `get_info` | 8392 |
-| GET | `/api/v1/identity` | Operator | `get_identity` | 8393 |
-| GET | `/api/v1/fleet/nodes` | Operator | `get_fleet_nodes` | 8394 |
-| GET | `/api/v1/auth/status` | Handler-specific; inspect source | `get_auth_status` | 8397 |
-| POST | `/api/v1/auth/bootstrap` | Handler-specific; inspect source | `post_auth_bootstrap` | 8398 |
-| POST | `/api/v1/auth/session` | Handler-specific; inspect source | `post_auth_session` | 8399 |
-| GET | `/api/v1/auth/session` | Operator | `get_auth_session` | 8400 |
-| DELETE | `/api/v1/auth/session` | Operator | `delete_auth_session` | 8401 |
-| POST | `/api/v1/auth/ws-ticket` | Operator | `post_auth_ws_ticket` | 8402 |
-| GET | `/api/v1/auth/credentials` | Admin | `get_auth_credentials` | 8403 |
-| POST | `/api/v1/auth/credentials` | Admin | `post_auth_credentials` | 8404 |
-| DELETE | `/api/v1/auth/credentials` | Admin | `delete_auth_credentials` | 8405 |
-| GET | `/api/v1/capabilities` | Operator | `get_capabilities` | 8408 |
-| GET | `/api/v1/jobs/current` | Operator | `get_current_job` | 8409 |
-| GET | `/api/v1/channels` | Operator | `get_channels` | 8410 |
-| POST | `/api/v1/channel/test` | Operator | `post_channel_test` | 8411 |
-| GET | `/api/v1/presets/references` | Operator | `get_preset_references` | 8412 |
-| GET | `/api/v1/presets` | Operator | `get_presets` | 8413 |
-| PUT | `/api/v1/presets` | Operator | `put_preset` | 8414 |
-| DELETE | `/api/v1/presets` | Operator | `delete_preset` | 8415 |
-| POST | `/api/v1/activate` | Operator | `post_activate` | 8416 |
-| GET | `/api/v1/config` | Operator | `get_device_config` | 8417 |
-| PUT | `/api/v1/config` | Admin | `put_device_config` | 8418 |
-| POST | `/api/v1/config/validate` | Admin | `post_config_validate` | 8419 |
-| GET | `/api/v1/network/config` | Operator | `get_network_config` | 8420 |
-| PUT | `/api/v1/network/config` | Admin | `put_network_config` | 8421 |
-| GET | `/api/v1/network/status` | Operator | `get_network_status` | 8422 |
-| GET | `/api/v1/status` | Operator | `get_signage_status` | 8423 |
-| GET | `/api/v1/dmx/frame` | Installer | `get_dmx_frame` | 8424 |
-| PUT | `/api/v1/manual` | Operator | `put_manual` | 8425 |
-| DELETE | `/api/v1/manual` | Operator | `delete_manual` | 8426 |
-| GET | `/api/v1/effects` | Operator | `get_effects` | 8427 |
-| GET | `/api/v1/palettes` | Operator | `get_palettes` | 8428 |
-| GET | `/api/v1/health` | Installer | `get_health` | 8429 |
-| GET | `/api/v1/diagnostics/output` | Installer | `get_diagnostics_output` | 8430 |
-| GET | `/api/v1/diagnostics/storage` | Installer | `get_diagnostics_storage` | 8431 |
-| GET | `/api/v1/diagnostics/memory` | Installer | `get_diagnostics_memory` | 8432 |
-| GET | `/api/v1/logs` | Installer | `get_logs` | 8433 |
-| GET | `/api/v1/sequence` | Operator | `get_sequence` | 8434 |
-| PUT | `/api/v1/sequence` | Operator | `put_sequence` | 8435 |
-| GET | `/api/v1/schedules` | Operator | `get_calendar_schedule` | 8436 |
-| PUT | `/api/v1/schedules` | Operator | `put_calendar_schedule` | 8437 |
-| GET | `/api/v1/scene-motion` | Operator | `get_scene_motion` | 8438 |
-| PUT | `/api/v1/scene-motion` | Operator | `put_scene_motion` | 8439 |
-| DELETE | `/api/v1/scene-motion` | Operator | `delete_scene_motion` | 8440 |
-| GET | `/api/v1/cue-lists` | Operator | `get_cue_lists` | 8441 |
-| GET | `/api/v1/cue-list` | Operator | `get_cue_list` | 8442 |
-| PUT | `/api/v1/cue-list` | Operator | `put_cue_list` | 8443 |
-| DELETE | `/api/v1/cue-list` | Operator | `delete_cue_list` | 8444 |
-| POST | `/api/v1/cue/control` | Operator | `post_cue_control` | 8445 |
-| GET | `/api/v1/cue/status` | Operator | `get_cue_status` | 8446 |
-| GET | `/api/v1/show/status` | Operator | `get_show_status` | 8447 |
-| POST | `/api/v1/show/control` | Operator | `post_show_control` | 8448 |
-| GET | `/api/v1/sync` | Operator | `get_sync_status` | 8449 |
-| GET | `/api/v1/show-manifest` | Operator | `get_show_manifest` | 8450 |
-| GET | `/api/v1/audit` | Admin | `get_audit_log` | 8451 |
-| POST | `/api/v1/ota` | Admin | `post_ota` | 8452 |
-| GET | `/api/v1/ota/status` | Operator | `get_ota_status` | 8453 |
-| GET | `/api/v1/recovery/status` | Operator | `get_recovery_status` | 8454 |
-| GET | `/api/v1/backup` | Admin | `get_backup` | 8455 |
-| POST | `/api/v1/restore/validate` | Admin | `post_restore_validate` | 8456 |
-| POST | `/api/v1/restore` | Admin | `post_restore` | 8457 |
-| GET | `/api/v1/certification/plan` | Operator | `get_certification_plan` | 8458 |
-| GET | `/api/v1/certification/status` | Operator | `get_certification_status` | 8459 |
-| POST | `/api/v1/certification/start` | Admin | `post_certification_start` | 8460 |
-| POST | `/api/v1/certification/test/start` | Admin | `post_certification_test_start` | 8461 |
-| POST | `/api/v1/certification/test/result` | Admin | `post_certification_test_result` | 8462 |
-| POST | `/api/v1/certification/abort` | Admin | `post_certification_abort` | 8463 |
-| GET | `/api/v1/certification/report` | Operator | `get_certification_report` | 8464 |
+| GET | `/api/v1/factory/status` | Installer | `get_status` | 8382 |
+| POST | `/api/v1/factory/effect` | Installer | `post_effect` | 8383 |
+| POST | `/api/v1/factory/lane` | Installer | `post_lane` | 8384 |
+| POST | `/api/v1/factory/pwm` | Installer | `post_pwm` | 8385 |
+| POST | `/api/v1/factory/abort` | Installer | `post_abort` | 8386 |
+| POST | `/api/v1/factory/auto-loop` | Installer | `post_auto_loop` | 8387 |
+| POST | `/api/v1/factory/test/start` | Installer | `post_factory_test_start` | 8388 |
+| POST | `/api/v1/factory/test/confirm` | Installer | `post_factory_test_confirm` | 8389 |
+| POST | `/api/v1/factory/test/abort` | Installer | `post_factory_test_abort` | 8390 |
+| GET | `/api/v1/factory/test/report` | Operator | `get_factory_test_report` | 8391 |
+| POST | `/api/v1/factory/burn-in/start` | Installer | `post_factory_burn_in_start` | 8392 |
+| POST | `/api/v1/factory/burn-in/stop` | Installer | `post_factory_burn_in_stop` | 8393 |
+| GET | `/api/v1/factory/boot-safe` | Installer | `get_boot_safe_verify` | 8394 |
+| GET | `/ws` | Handler-specific; inspect source | `ws_handler` | 8399 |
+| GET | `/` | Handler-specific; inspect source | `serve_dashboard` | 8401 |
+| GET | `/index.html` | Handler-specific; inspect source | `serve_dashboard` | 8402 |
+| GET | `/dashboard` | Handler-specific; inspect source | `serve_dashboard` | 8403 |
+| GET | `/favicon.ico` | Handler-specific; inspect source | `get_favicon` | 8404 |
+| OPTIONS | `/api/v1/*` | Handler-specific; inspect source | `options_handler` | 8405 |
+| GET | `/api/v1/info` | Handler-specific; inspect source | `get_info` | 8408 |
+| GET | `/api/v1/identity` | Operator | `get_identity` | 8409 |
+| GET | `/api/v1/fleet/nodes` | Operator | `get_fleet_nodes` | 8410 |
+| GET | `/api/v1/auth/status` | Handler-specific; inspect source | `get_auth_status` | 8413 |
+| POST | `/api/v1/auth/bootstrap` | Handler-specific; inspect source | `post_auth_bootstrap` | 8414 |
+| POST | `/api/v1/auth/session` | Handler-specific; inspect source | `post_auth_session` | 8415 |
+| GET | `/api/v1/auth/session` | Operator | `get_auth_session` | 8416 |
+| DELETE | `/api/v1/auth/session` | Operator | `delete_auth_session` | 8417 |
+| POST | `/api/v1/auth/ws-ticket` | Operator | `post_auth_ws_ticket` | 8418 |
+| GET | `/api/v1/auth/credentials` | Admin | `get_auth_credentials` | 8419 |
+| POST | `/api/v1/auth/credentials` | Admin | `post_auth_credentials` | 8420 |
+| DELETE | `/api/v1/auth/credentials` | Admin | `delete_auth_credentials` | 8421 |
+| GET | `/api/v1/capabilities` | Operator | `get_capabilities` | 8424 |
+| GET | `/api/v1/jobs/current` | Operator | `get_current_job` | 8425 |
+| GET | `/api/v1/channels` | Operator | `get_channels` | 8426 |
+| POST | `/api/v1/channel/test` | Operator | `post_channel_test` | 8427 |
+| GET | `/api/v1/presets/references` | Operator | `get_preset_references` | 8428 |
+| GET | `/api/v1/presets` | Operator | `get_presets` | 8429 |
+| PUT | `/api/v1/presets` | Operator | `put_preset` | 8430 |
+| DELETE | `/api/v1/presets` | Operator | `delete_preset` | 8431 |
+| POST | `/api/v1/activate` | Operator | `post_activate` | 8432 |
+| GET | `/api/v1/config` | Operator | `get_device_config` | 8433 |
+| PUT | `/api/v1/config` | Admin | `put_device_config` | 8434 |
+| POST | `/api/v1/config/validate` | Admin | `post_config_validate` | 8435 |
+| GET | `/api/v1/network/config` | Operator | `get_network_config` | 8436 |
+| PUT | `/api/v1/network/config` | Admin | `put_network_config` | 8437 |
+| GET | `/api/v1/network/status` | Operator | `get_network_status` | 8438 |
+| GET | `/api/v1/status` | Operator | `get_signage_status` | 8439 |
+| GET | `/api/v1/dmx/frame` | Installer | `get_dmx_frame` | 8440 |
+| PUT | `/api/v1/manual` | Operator | `put_manual` | 8441 |
+| DELETE | `/api/v1/manual` | Operator | `delete_manual` | 8442 |
+| GET | `/api/v1/effects` | Operator | `get_effects` | 8443 |
+| GET | `/api/v1/palettes` | Operator | `get_palettes` | 8444 |
+| GET | `/api/v1/health` | Installer | `get_health` | 8445 |
+| GET | `/api/v1/diagnostics/output` | Installer | `get_diagnostics_output` | 8446 |
+| GET | `/api/v1/diagnostics/storage` | Installer | `get_diagnostics_storage` | 8447 |
+| GET | `/api/v1/diagnostics/memory` | Installer | `get_diagnostics_memory` | 8448 |
+| GET | `/api/v1/logs` | Installer | `get_logs` | 8449 |
+| GET | `/api/v1/sequence` | Operator | `get_sequence` | 8450 |
+| PUT | `/api/v1/sequence` | Operator | `put_sequence` | 8451 |
+| GET | `/api/v1/schedules` | Operator | `get_calendar_schedule` | 8452 |
+| PUT | `/api/v1/schedules` | Operator | `put_calendar_schedule` | 8453 |
+| GET | `/api/v1/scene-motion` | Operator | `get_scene_motion` | 8454 |
+| PUT | `/api/v1/scene-motion` | Operator | `put_scene_motion` | 8455 |
+| DELETE | `/api/v1/scene-motion` | Operator | `delete_scene_motion` | 8456 |
+| GET | `/api/v1/cue-lists` | Operator | `get_cue_lists` | 8457 |
+| GET | `/api/v1/cue-list` | Operator | `get_cue_list` | 8458 |
+| PUT | `/api/v1/cue-list` | Operator | `put_cue_list` | 8459 |
+| DELETE | `/api/v1/cue-list` | Operator | `delete_cue_list` | 8460 |
+| POST | `/api/v1/cue/control` | Operator | `post_cue_control` | 8461 |
+| GET | `/api/v1/cue/status` | Operator | `get_cue_status` | 8462 |
+| GET | `/api/v1/show/status` | Operator | `get_show_status` | 8463 |
+| POST | `/api/v1/show/control` | Operator | `post_show_control` | 8464 |
+| GET | `/api/v1/sync` | Operator | `get_sync_status` | 8465 |
+| GET | `/api/v1/show-manifest` | Operator | `get_show_manifest` | 8466 |
+| GET | `/api/v1/audit` | Admin | `get_audit_log` | 8467 |
+| POST | `/api/v1/ota` | Admin | `post_ota` | 8468 |
+| GET | `/api/v1/ota/status` | Operator | `get_ota_status` | 8469 |
+| GET | `/api/v1/recovery/status` | Operator | `get_recovery_status` | 8470 |
+| GET | `/api/v1/backup` | Admin | `get_backup` | 8471 |
+| POST | `/api/v1/restore/validate` | Admin | `post_restore_validate` | 8472 |
+| POST | `/api/v1/restore` | Admin | `post_restore` | 8473 |
+| GET | `/api/v1/certification/plan` | Operator | `get_certification_plan` | 8474 |
+| GET | `/api/v1/certification/status` | Operator | `get_certification_status` | 8475 |
+| POST | `/api/v1/certification/start` | Admin | `post_certification_start` | 8476 |
+| POST | `/api/v1/certification/test/start` | Admin | `post_certification_test_start` | 8477 |
+| POST | `/api/v1/certification/test/result` | Admin | `post_certification_test_result` | 8478 |
+| POST | `/api/v1/certification/abort` | Admin | `post_certification_abort` | 8479 |
+| GET | `/api/v1/certification/report` | Operator | `get_certification_report` | 8480 |

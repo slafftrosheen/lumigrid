@@ -46,7 +46,7 @@ def capacity_facts():
     directory = ROOT / 'LumigridLedNode/components/config/include'
     specs = {
         'addressable': ('OutputCapabilities.hpp', 'kRmtLanes'),
-        'pwm': ('OutputCapabilities.hpp', 'kPca9685Channels'),
+        'pwm': ('OutputCapabilities.hpp', 'kPwmChannels'),
         'pixels': ('SignageTypes.hpp', 'MAX_FIXTURE_PIXELS'),
         'scenes': ('SignageTypes.hpp', 'kMaxPresets'),
         'zones': ('Capabilities.hpp', 'kZones'),
@@ -56,14 +56,28 @@ def capacity_facts():
         'cuesPerList': ('SignageTypes.hpp', 'kMaxCuesPerList'),
         'effects': ('SignageTypes.hpp', 'kSignageEffectCount'),
     }
-    values, sources = {}, {}
+    # Keep the landing page on the default factory profile. Both profiles
+    # define the same symbols, so a first-match search would report Rev E.
+    profiles = re.search(r'#ifdef LUMIGRID_REV_E\s+(.*?)#else\s+(.*?)#endif',
+                         read(directory / 'OutputCapabilities.hpp'), re.S)
+    if not profiles:
+        raise ValueError('Cannot distinguish Rev E and factory output limits')
+    values, sources, rev_e = {}, {}, {}
     for key, (file, symbol) in specs.items():
-        match = re.search(r'\b' + symbol + r'\s*=\s*(\d+)\s*;', read(directory / file))
+        pattern = r'\b' + symbol + r'\s*=\s*(\d+)\s*;'
+        if file == 'OutputCapabilities.hpp':
+            rev_match = re.search(pattern, profiles[1])
+            if not rev_match:
+                raise ValueError(f'Cannot extract Rev E {symbol}')
+            rev_e[key] = int(rev_match[1])
+            match = re.search(pattern, profiles[2])
+        else:
+            match = re.search(pattern, read(directory / file))
         if not match:
             raise ValueError(f'Cannot extract {symbol}; do not publish stale limits')
         values[key] = int(match[1])
         sources[key] = f'LumigridLedNode/components/config/include/{file}#{symbol}'
-    return {'limits': values, 'sources': sources}
+    return {'limits': values, 'sources': sources, 'revEOutputs': rev_e}
 
 
 API_INTRO = '''# HTTP API reference
@@ -183,7 +197,7 @@ def main():
     outputs = {DOCS / 'API_REFERENCE.md': api_doc}
     entries = {}
     failures = []
-    for path in sorted(DOCS.rglob('*.md')):
+    for path in sorted(DOCS.rglob('*.md'), key=lambda p: p.parts):
         if 'superpowers' in path.parts:
             continue
         markdown = api_doc if path.name == 'API_REFERENCE.md' and path.parent == DOCS else read(path)

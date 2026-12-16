@@ -14,7 +14,11 @@ NodeIdentity get_node_identity(const char* device_name) {
     NodeIdentity identity{};
     std::strncpy(identity.family, "led-node", sizeof(identity.family) - 1);
     std::strncpy(identity.model, "lg-led-v1", sizeof(identity.model) - 1);
+#ifdef LUMIGRID_REV_E
+    std::strncpy(identity.hw_revision, "E", sizeof(identity.hw_revision) - 1);
+#else
     std::strncpy(identity.hw_revision, "A", sizeof(identity.hw_revision) - 1);
+#endif
 
     const char* fw = "1.0.0";
 #if defined(ESP_PLATFORM)

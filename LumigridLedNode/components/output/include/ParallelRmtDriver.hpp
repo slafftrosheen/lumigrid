@@ -24,16 +24,24 @@
 
 #if defined(ESP_PLATFORM)
 #if !CONFIG_RMT_ISR_IRAM_SAFE
-#error "LumiGrid 8-lane RMT requires CONFIG_RMT_ISR_IRAM_SAFE"
+#error "LumiGrid parallel RMT requires CONFIG_RMT_ISR_IRAM_SAFE"
 #endif
 #endif
 
 namespace lg {
 
+#ifdef LUMIGRID_REV_E
+static_assert(MAX_RMT_LANES == 5 && MAX_PWM_CHANNELS == 5);
+#if defined(ESP_PLATFORM) && (CONFIG_PM_ENABLE || CONFIG_FREERTOS_UNICORE || !CONFIG_ESP_WIFI_TASK_PINNED_TO_CORE_0)
+#error "Rev E needs fixed APB frequency and dual cores with Wi-Fi on CPU0"
+#endif
+#else
 // LG-HW-001 Invariant: 8 lanes x 64 symbols = all 8 classic ESP32 RMT blocks (512 symbols total).
 // Sacrificing symbols or increasing one lane to 128/192 reduces the number of available
 // independent outputs, violating the LumiGrid hardware contract.
 static_assert(MAX_RMT_LANES == 8, "LumiGrid hardware contract requires exactly 8 RMT lanes");
+#endif
+static_assert(MAX_RMT_LANES == board::kAledCount && MAX_PWM_CHANNELS == board::kPwmCount);
 constexpr size_t kRmtSymbolsPerLane = 64;
 constexpr int kRmtInterruptPriority = 3;
 

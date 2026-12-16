@@ -614,7 +614,7 @@
             <div class="page-heading">
                 <div><p class="eyebrow">Hardware-Faithful Emulation</p><h3>Physical Sign Visualizer</h3></div>
                 <div style="display:flex; align-items:center; gap:0.5rem;">
-                    <button id="viz-mode-btn" class="button-secondary" onclick="lg.toggleVisualizerMode()">View: Physical Lanes (0-7)</button>
+                    <button id="viz-mode-btn" class="button-secondary" onclick="lg.toggleVisualizerMode()">View: Physical Lanes</button>
                     <button class="button-secondary" onclick="lg.fitVisualizer()">Fit View</button>
                 </div>
             </div>
@@ -752,7 +752,7 @@
             <!-- Fixtures Table -->
             <article class="product-card">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
-                    <h4>Physical Fixtures Map (16 Channels)</h4>
+                    <h4>Physical outputs</h4>
                     <span class="help">Start Ch = 0 inherits Zone Wash (3 ch R,G,B). Start Ch &gt; 0 enables Direct DMX Patching.</span>
                 </div>
 
@@ -1507,7 +1507,7 @@ window.lg = (() => {
         const canvas = byId('live-preview-ribbon');
         if (!canvas) return;
         const ctx = canvas.getContext('2d');
-        const numLanes = 8;
+        const numLanes = state.config?.limits?.pixelLanes || 8;
         const pixelsPerLane = 64;
         const totalPixels = numLanes * pixelsPerLane;
         if (canvas.width !== totalPixels) canvas.width = totalPixels;
@@ -1535,7 +1535,7 @@ window.lg = (() => {
         ctx.fillStyle = '#020308';
         ctx.fillRect(0, 0, w, h);
 
-        const lanes = 8;
+        const lanes = state.config?.limits?.pixelLanes || 8;
         const pixels = 64;
         const laneH = h / lanes;
         const pipRadius = Math.max(1.8, (w / pixels) * 0.35);
@@ -1601,7 +1601,7 @@ window.lg = (() => {
             const mouseX = e.clientX - rect.left;
             const mouseY = e.clientY - rect.top;
 
-            const lanes = 8;
+            const lanes = state.config?.limits?.pixelLanes || 8;
             const pixels = 64;
             const scaleX = canvas.width / rect.width;
             const scaleY = canvas.height / rect.height;
@@ -2378,7 +2378,7 @@ window.lg = (() => {
         const targets = editorTargets(scene);
         const hasChannels = Array.isArray(scene.channels) && scene.channels.length > 0;
         if (hasChannels) scene.zones = scene.channels.slice(0, 8);
-        state.targetZones = targets.map((_, c) => !!state.targetZones[c]);
+        state.targetZones = targets.map((_, c) => !!state.targetZones[c] && (!hasChannels || channelDescriptor(c).present !== false));
         byId('scene-editor-title').textContent = scene.name || 'Untitled Scene';
         byId('scene-name').value = scene.name || '';
         byId('scene-brightness').value = Math.round(scene.globalBrightness * 100 / 255);
@@ -2401,6 +2401,7 @@ window.lg = (() => {
                 <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
                     ${targets.map((_, z) => {
                         const descriptor = channelDescriptor(z);
+                        if (hasChannels && descriptor.present === false) return '';
                         const port = descriptor.port || (z < 8 ? `A${z + 1}` : `P${z - 7}`);
                         const name = hasChannels ? `${port}${descriptor.name && descriptor.name !== port ? ` · ${descriptor.name}` : ''}`
                             : state.config?.zones?.[z]?.name || `Zone ${z+1}`;
@@ -2665,6 +2666,25 @@ window.lg = (() => {
         const tbody = byId('patcher-tbody');
         if (!tbody) return;
 
+        if (state.config.channels?.some(c => c.present === false)) {
+            const headings = ['Port', 'On', 'GPIO', 'Color order', 'Pixels', 'Universe', 'Start', 'DMX mode', 'Max bright', 'Limit (mW)', 'Rated (mW)'];
+            tbody.closest('table').tHead.rows[0].innerHTML = headings.map(s => '<th>' + s + '</th>').join('');
+            tbody.innerHTML = state.config.channels.map((c, i) => {
+                if (!c.present) return '';
+                const input = (key, value, max) => `<input id="out-${i}-${key}" type="number" min="0" max="${max}" value="${Number(value)}" required style="width:5.5rem">`;
+                const select = (key, values, current) => `<select id="out-${i}-${key}">${values.map(v =>
+                    `<option ${v === current ? 'selected' : ''}>${v}</option>`).join('')}</select>`;
+                const a = c.addressable;
+                return `<tr><td>${esc(c.port)}</td><td><input type="checkbox" id="out-${i}-enabled" ${c.enabled ? 'checked' : ''}></td>
+                    <td>${Number(c.gpio)}</td><td>${a ? select('order', ['RGB','GRB','RGBW','GRBW'], a.pixelOrder) : 'PWM'}</td>
+                    <td>${a ? input('pixels', a.pixels, 256) : '—'}</td>
+                    <td>${input('universe', c.dmxUniverse, 63999)}</td><td>${input('start', c.dmxStartChannel, 512)}</td>
+                    <td>${select('mode', [0,1,2], c.dmxMode)}</td><td>${input('brightness', c.maxBrightness, 255)}</td>
+                    <td>${input('limit', c.channelPowerLimitMw, state.config.limits.maxChannelPowerMw)}</td><td>${input('rated', c.ratedFullPowerMw, state.config.limits.maxChannelPowerMw)}</td></tr>`;
+            }).join('');
+            return;
+        }
+
         tbody.innerHTML = Array.from({length:16}, (_, i) => {
             const f = state.config.fixtures?.[i] || {
                 zoneId: 0, profile: 1, physicalOutputIndex: [i % 8,0,0,0], numPixels: 60,
@@ -2725,8 +2745,33 @@ window.lg = (() => {
                 zoneStartChannel: Number(byId('proto-zone-start-ch')?.value || 1),
                 mergeMode: byId('proto-merge-mode')?.value || 'HTP',
                 streamTimeoutMs: Number(byId('proto-timeout')?.value || 2000),
-                liveStreamLayer: 2
+                liveStreamLayer: updated.protocol?.liveStreamLayer ?? 2
             };
+
+            if (updated.channels?.some(c => c.present === false)) {
+                const channels = updated.channels.map((c, i) => {
+                    if (!c.present) return {enabled:false};
+                    const field = key => byId(`out-${i}-${key}`);
+                    const number = key => {
+                        if (!field(key).checkValidity()) throw Error(c.port + ' • Invalid ' + key);
+                        return Number(field(key).value);
+                    };
+                    const entry = {enabled:field('enabled').checked, maxBrightness:number('brightness'),
+                        dmxUniverse:number('universe'), dmxStartChannel:number('start'), dmxMode:number('mode'),
+                        channelPowerLimitMw:number('limit'), ratedFullPowerMw:number('rated')};
+                    if (c.addressable) {
+                        const pixelOrder = field('order').value;
+                        const pixels = number('pixels');
+                        if (entry.enabled && !pixels) throw Error(c.port + ' needs at least one pixel');
+                        entry.addressable = {pixels, pixelOrder, type:pixelOrder.endsWith('W') ? 'SK6812' : 'WS2812'};
+                    }
+                    return entry;
+                });
+                await api('/api/v1/config', 'PUT', {channels, protocol:updated.protocol});
+                toast('Output settings saved.');
+                await refresh();
+                return;
+            }
 
             for (let i = 0; i < 16; ++i) {
                 if (!updated.fixtures[i]) updated.fixtures[i] = {};
@@ -2775,7 +2820,7 @@ window.lg = (() => {
     function toggleVisualizerMode() {
         state.visualizerMode = state.visualizerMode === 'lanes' ? 'zones' : 'lanes';
         const btn = byId('viz-mode-btn');
-        if (btn) btn.textContent = `View: ${state.visualizerMode === 'lanes' ? 'Physical Lanes (0-7)' : 'Zone Architecture'}`;
+        if (btn) btn.textContent = `View: ${state.visualizerMode === 'lanes' ? 'Physical Lanes' : 'Zone Architecture'}`;
         state.dirty = true;
     }
 

@@ -796,6 +796,10 @@ esp_err_t ConfigStore::validate_config(const DeviceConfig& config, ConfigValidat
     // 3. Channels validation (LG-023 16-Channel Hardware Model & LG-HW-005 Power)
     for (uint8_t ch = 0; ch < kChannelCount; ++ch) {
         const auto& c = config.channels[ch];
+        if (c.enabled && !channel_present(ch)) {
+            add_error("channel[%u] unavailable on this board", (unsigned)ch);
+            continue;
+        }
         if (!terminated(c.name)) add_error("channel[%u] name is unterminated", (unsigned)ch);
         if (!c.enabled) {
             continue;

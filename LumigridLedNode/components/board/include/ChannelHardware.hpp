@@ -6,9 +6,14 @@
 
 namespace lg {
 
-constexpr uint8_t kAddressableChannelCount = 8;
-constexpr uint8_t kPwmChannelCount = 8;
+constexpr uint8_t kAddressableChannelCount = board::kAledCount;
+constexpr uint8_t kPwmChannelCount = board::kPwmCount;
 constexpr uint8_t kChannelCount = 16;
+
+// Preserve persisted masks, scenes and wire IDs, including PWM base 8.
+constexpr bool channel_present(uint8_t index) {
+    return index < kAddressableChannelCount || (index >= 8 && index < 8 + kPwmChannelCount);
+}
 
 enum class ChannelKind : uint8_t {
     Addressable = 0,
@@ -47,7 +52,7 @@ inline ChannelHardwareDescriptor channel_hardware(uint8_t index) {
             index,
             ChannelKind::Addressable,
             index,
-            static_cast<int8_t>(board::kAledPins[index]),
+            static_cast<int8_t>(channel_present(index) ? int(board::kAledPins[index]) : -1),
             kPortNames[index]
         };
     }
@@ -56,7 +61,11 @@ inline ChannelHardwareDescriptor channel_hardware(uint8_t index) {
             index,
             ChannelKind::Pwm,
             kPwmHardwareMap[index - 8],
+#ifdef LUMIGRID_REV_E
+            static_cast<int8_t>(channel_present(index) ? int(board::kPwmPins[index - 8]) : -1),
+#else
             -1,
+#endif
             kPortNames[index]
         };
     }

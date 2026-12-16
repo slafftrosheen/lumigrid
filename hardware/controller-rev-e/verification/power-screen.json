@@ -1,0 +1,143 @@
+{
+  "model": "Steady-load engineering screen only. See POWER.md for assumptions and bench gates.",
+  "buck_setpoint_v": 3.3267,
+  "boost_pwm_nominal_v": 5.0575,
+  "boost_pfm_typical_v": 5.1085,
+  "buck_divider_range_v": [
+    3.25942,
+    3.39463
+  ],
+  "boost_divider_range_v": [
+    4.89592,
+    5.2209
+  ],
+  "supervisor_release_screen_v": 4.75,
+  "paths": {
+    "L1_to_ESP32": {
+      "length_mm": 46.23,
+      "resistance_mohm": 40.02
+    },
+    "L1_to_R81": {
+      "length_mm": 23.22,
+      "resistance_mohm": 33.66
+    },
+    "L1_to_U9": {
+      "length_mm": 44.29,
+      "resistance_mohm": 27.49
+    },
+    "U9_to_U22": {
+      "length_mm": 15.19,
+      "resistance_mohm": 12.53
+    }
+  },
+  "cases": [
+    {
+      "esp_ma": 500,
+      "other_ma": 25,
+      "aux_ma": 50,
+      "boost_input_ma": 107.86,
+      "buck_output_ma": 632.86,
+      "buck_reserve_ma": 367.14,
+      "u1_low_v": 3.2341,
+      "u9_low_v": 3.242,
+      "l1_high_v": 3.4159,
+      "u22_low_v": 4.8953,
+      "release_margin_mv": 145.3,
+      "inputs": [
+        {
+          "vin": 5,
+          "logic_input_ma": 600.5,
+          "duty_estimate": 0.8752,
+          "buck_peak_a": 0.733,
+          "ripple_pp_a": 0.201
+        },
+        {
+          "vin": 12,
+          "logic_input_ma": 235.0,
+          "duty_estimate": 0.3323,
+          "buck_peak_a": 0.86,
+          "ripple_pp_a": 0.454
+        },
+        {
+          "vin": 24,
+          "logic_input_ma": 115.0,
+          "duty_estimate": 0.1611,
+          "buck_peak_a": 0.905,
+          "ripple_pp_a": 0.544
+        }
+      ]
+    },
+    {
+      "esp_ma": 600,
+      "other_ma": 25,
+      "aux_ma": 100,
+      "boost_input_ma": 215.73,
+      "buck_output_ma": 840.73,
+      "buck_reserve_ma": 159.27,
+      "u1_low_v": 3.2258,
+      "u9_low_v": 3.2363,
+      "l1_high_v": 3.4229,
+      "u22_low_v": 4.8947,
+      "release_margin_mv": 144.7,
+      "inputs": [
+        {
+          "vin": 5,
+          "logic_input_ma": 799.4,
+          "duty_estimate": 0.9176,
+          "buck_peak_a": 0.941,
+          "ripple_pp_a": 0.2
+        },
+        {
+          "vin": 12,
+          "logic_input_ma": 312.8,
+          "duty_estimate": 0.3448,
+          "buck_peak_a": 1.068,
+          "ripple_pp_a": 0.454
+        },
+        {
+          "vin": 24,
+          "logic_input_ma": 153.1,
+          "duty_estimate": 0.1666,
+          "buck_peak_a": 1.113,
+          "ripple_pp_a": 0.545
+        }
+      ]
+    },
+    {
+      "esp_ma": 600,
+      "other_ma": 45,
+      "aux_ma": 110,
+      "boost_input_ma": 237.3,
+      "buck_output_ma": 882.3,
+      "buck_reserve_ma": 117.7,
+      "u1_low_v": 3.2241,
+      "u9_low_v": 3.2352,
+      "l1_high_v": 3.4243,
+      "u22_low_v": 4.8945,
+      "release_margin_mv": 144.5,
+      "inputs": [
+        {
+          "vin": 5,
+          "logic_input_ma": 839.2,
+          "duty_estimate": 0.9262,
+          "buck_peak_a": 0.982,
+          "ripple_pp_a": 0.2
+        },
+        {
+          "vin": 12,
+          "logic_input_ma": 328.4,
+          "duty_estimate": 0.3473,
+          "buck_peak_a": 1.109,
+          "ripple_pp_a": 0.454
+        },
+        {
+          "vin": 24,
+          "logic_input_ma": 160.7,
+          "duty_estimate": 0.1677,
+          "buck_peak_a": 1.155,
+          "ripple_pp_a": 0.545
+        }
+      ]
+    }
+  ]
+}

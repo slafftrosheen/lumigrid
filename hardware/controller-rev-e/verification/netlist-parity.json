@@ -1,0 +1,7 @@
+{
+  "baseline": "Rev D default.net plus explicit Rev E pin changes",
+  "footprints": 84,
+  "pins": 292,
+  "nets": 81,
+  "mismatches": []
+}

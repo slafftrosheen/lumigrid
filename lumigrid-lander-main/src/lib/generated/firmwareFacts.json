@@ -13,7 +13,7 @@
   },
   "sources": {
     "addressable": "LumigridLedNode/components/config/include/OutputCapabilities.hpp#kRmtLanes",
-    "pwm": "LumigridLedNode/components/config/include/OutputCapabilities.hpp#kPca9685Channels",
+    "pwm": "LumigridLedNode/components/config/include/OutputCapabilities.hpp#kPwmChannels",
     "pixels": "LumigridLedNode/components/config/include/SignageTypes.hpp#MAX_FIXTURE_PIXELS",
     "scenes": "LumigridLedNode/components/config/include/SignageTypes.hpp#kMaxPresets",
     "zones": "LumigridLedNode/components/config/include/Capabilities.hpp#kZones",
@@ -22,5 +22,9 @@
     "cueLists": "LumigridLedNode/components/config/include/SignageTypes.hpp#kMaxCueLists",
     "cuesPerList": "LumigridLedNode/components/config/include/SignageTypes.hpp#kMaxCuesPerList",
     "effects": "LumigridLedNode/components/config/include/SignageTypes.hpp#kSignageEffectCount"
+  },
+  "revEOutputs": {
+    "addressable": 5,
+    "pwm": 5
   }
 }

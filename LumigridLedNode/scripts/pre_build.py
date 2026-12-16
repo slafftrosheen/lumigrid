@@ -5,7 +5,7 @@ import sys
 
 # Enforce production boot policy both before build and after sdkconfig regeneration.
 def check_boot_invariants(source=None, target=None, env=env):
-    if env.subst("$PIOENV") in ("factory", "rollback-test"):
+    if env.subst("$PIOENV") in ("factory", "rev-e", "rollback-test"):
         subprocess.run([sys.executable, env.subst("$PROJECT_DIR/scripts/check_invariants.py")], check=True)
         if target:
             toolchain = env.PioPlatform().get_package_dir("toolchain-xtensa-esp-elf")
@@ -18,7 +18,7 @@ def check_boot_invariants(source=None, target=None, env=env):
 check_boot_invariants()
 env.AddPostAction("$BUILD_DIR/${PROGNAME}.elf", check_boot_invariants)
 
-if env.subst("$PIOENV") in ("factory", "test", "rollback-test"):
+if env.subst("$PIOENV") in ("factory", "rev-e", "test", "rollback-test"):
     subprocess.run([sys.executable, env.subst("$PROJECT_DIR/scripts/verify_partition_layout.py")], check=True)
     def check_storage_budget(source, target, env):
         subprocess.run([sys.executable, env.subst("$PROJECT_DIR/scripts/verify_partition_layout.py"),

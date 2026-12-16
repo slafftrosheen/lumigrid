@@ -8,7 +8,12 @@ constexpr size_t kOtaDescriptorPrefixBytes = sizeof(esp_image_header_t) + sizeof
 inline bool ota_app_descriptor_valid(const esp_app_desc_t& candidate) {
     return candidate.magic_word == ESP_APP_DESC_MAGIC_WORD &&
         memchr(candidate.project_name, 0, sizeof(candidate.project_name)) &&
-        strcmp(candidate.project_name, "lumigrid_led_node") == 0 && candidate.version[0] &&
+#if defined(LUMIGRID_REV_E)
+        strcmp(candidate.project_name, "lumigrid_rev_e") == 0 &&
+#else
+        strcmp(candidate.project_name, "lumigrid_led_node") == 0 &&
+#endif
+        candidate.version[0] &&
         memchr(candidate.version, 0, sizeof(candidate.version));
 }
 inline bool ota_image_prefix_valid(const void* prefix, size_t bytes, uint16_t chip_revision, esp_app_desc_t* candidate) {

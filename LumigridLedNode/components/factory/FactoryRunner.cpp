@@ -236,6 +236,9 @@ bool FactoryRunner::abort() {
 }
 
 bool FactoryRunner::enqueue(const FactoryCommand& command) {
+    if ((command.type == FactoryCommandType::PixelLaneSolid && command.lane_or_channel >= MAX_RMT_LANES) ||
+        (command.type == FactoryCommandType::PwmChannelLevel && command.lane_or_channel >= MAX_PWM_CHANNELS) ||
+        (command.type == FactoryCommandType::ChannelTest && !channel_present(command.lane_or_channel))) return false;
     uint32_t epoch = command_epoch_.load(std::memory_order_acquire);
     const bool already_running = lifecycle_state_.load(std::memory_order_acquire) == LifecycleState::Running;
     // LG-038.3 §18: first Factory command starts the lazy worker.
@@ -259,7 +262,7 @@ bool FactoryRunner::enqueue(const FactoryCommand& command) {
 }
 
 bool FactoryRunner::test_channel(uint8_t channel, const char* mode, uint32_t duration_ms) {
-    if (channel >= kChannelCount) return false;
+    if (!channel_present(channel)) return false;
     FactoryCommand cmd;
     cmd.type = FactoryCommandType::ChannelTest;
     cmd.lane_or_channel = channel;
@@ -296,10 +299,10 @@ bool FactoryRunner::start_test_session(
         return false;
     }
 
-    if (kind == FactoryTestKind::AddressableChannel && channel > 7) {
+    if (kind == FactoryTestKind::AddressableChannel && channel >= MAX_RMT_LANES) {
         return false;
     }
-    if (kind == FactoryTestKind::PwmChannel && (channel < 8 || channel > 15)) {
+    if (kind == FactoryTestKind::PwmChannel && (channel < 8 || !channel_present(channel))) {
         return false;
     }
 
@@ -759,7 +762,7 @@ void FactoryRunner::task() {
             source_manager_.acquire(ControlSource::Factory, 1000);
             const uint8_t b = local_stream_brightness;
             controller_.lock();
-            for (uint8_t lane = 0; lane < 8; ++lane) {
+            for (uint8_t lane = 0; lane < MAX_RMT_LANES; ++lane) {
                 controller_.pixels().fill(lane,
                     static_cast<uint8_t>((uint16_t(local_stream.lane_rgb[lane][0]) * b) / 255),
                     static_cast<uint8_t>((uint16_t(local_stream.lane_rgb[lane][1]) * b) / 255),

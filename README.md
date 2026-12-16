@@ -2,7 +2,17 @@
 
 Local lighting control for an ESP32 LED node, with a device-hosted interface and a SvelteKit dashboard. The Raspberry Pi display target drives a HUB75 matrix wall for time and temperature.
 
-The firmware implements eight addressable lanes (WS2812 RGB or SK6812 RGBW), eight independent PCA9685 PWM channels, saved scenes, timelines, cue lists, Art-Net/sACN input and optional node synchronization. These are implemented capabilities, not a claim that every hardware combination has been bench-certified.
+**Compact Rev E** uses five addressable lanes and five hardware PWM channels on a 50 × 71 mm board. Use the `rev-e` environment for this PCB. The default `factory` image targets earlier 8 + 8 controllers with a PCA9685 and uses different pins.
+
+### Rev E prototype files
+
+- [KiCad project and wiring](hardware/controller-rev-e/) · [Assembly guide](hardware/controller-rev-e/assembly/README.txt) · [Power and bench checks](hardware/controller-rev-e/POWER.md)
+- JLCPCB uploads in order — [Gerbers and drills](hardware/controller-rev-e/LumiGrid-RevE-fabrication.zip) · [BOM](hardware/controller-rev-e/assembly/JLCPCB-BOM.csv) · [CPL](hardware/controller-rev-e/assembly/CPL.csv)
+- [Firmware ZIP](hardware/controller-rev-e/LumiGrid-RevE-firmware.zip) · [Installation and Wi-Fi test](LumigridLedNode/REV_E.md) · [LCSC purchasing files](hardware/controller-rev-e/procurement/)
+
+Confirm JLCPCB part matches and rotations before assembly. Physical Wi-Fi, timing and full-load tests remain open.
+
+### Documentation and earlier controllers
 
 - [First-time setup](docs/GETTING_STARTED.md)
 - [Documentation index](docs/README.md)

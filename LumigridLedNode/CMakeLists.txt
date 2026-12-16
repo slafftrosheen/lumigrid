@@ -19,7 +19,11 @@ function(lumigrid_check_managed_components action)
     endif()
 endfunction()
 lumigrid_check_managed_components(prepare)
-project(lumigrid_led_node)
+if(LUMIGRID_REV_E)
+    project(lumigrid_rev_e)
+else()
+    project(lumigrid_led_node)
+endif()
 # Pinned Component Manager does not validate a fresh network download before
 # writing its marker. Check the actual manifest-filtered bytes before compilation.
 lumigrid_check_managed_components(verify)

@@ -142,7 +142,7 @@ esp_err_t OutputController::init_on_output_core() {
   if (err != ESP_OK) {
     pwm_available_.store(false, std::memory_order_release);
     ESP_LOGW("output",
-             "Failed to init PCA9685 PWM driver (%s). Addressable LEDs will "
+             "Failed to init PWM driver (%s). Addressable LEDs will "
              "still work, but PWM configurations will be rejected.",
              esp_err_to_name(err));
   } else {
@@ -150,7 +150,7 @@ esp_err_t OutputController::init_on_output_core() {
   }
 
   // LG-038.1: PCA9685 initialized
-  log_output_heap_stage("pca9685");
+  log_output_heap_stage(OutputCapabilities::kPwmBackend);
 
   unlock();
 
@@ -171,7 +171,7 @@ esp_err_t OutputController::reconfigure(const DeviceConfig& cfg) {
       topology_reconfigure_failures_.fetch_add(1, std::memory_order_relaxed);
       return validation_err;
     }
-    for (uint8_t ch = 8; ch < 16; ++ch) {
+    for (uint8_t ch = 8; ch < 8 + MAX_PWM_CHANNELS; ++ch) {
       if (cfg.channels[ch].enabled &&
           !pwm_available_.load(std::memory_order_acquire)) {
         topology_reconfigure_failures_.fetch_add(1, std::memory_order_relaxed);
@@ -201,7 +201,7 @@ esp_err_t OutputController::rollback_to_last_good_topology() {
         return ESP_OK;
     }
 #endif
-    const esp_err_t inhibit_err = Pca9685Driver::force_disable_outputs();
+    const esp_err_t inhibit_err = PwmDriver::force_disable_outputs();
     if (inhibit_err != ESP_OK) {
         pixels_.cancel_candidate();
         topology_rollback_failures_++;
@@ -223,7 +223,7 @@ esp_err_t OutputController::rollback_to_last_good_topology() {
              (unsigned long)last_known_good_snapshot_.generation);
 
     DeviceConfig rb_cfg{};
-    for (uint8_t ch = 0; ch < 8; ++ch) {
+    for (uint8_t ch = 0; ch < MAX_RMT_LANES; ++ch) {
         rb_cfg.channels[ch].enabled = last_known_good_snapshot_.addressable[ch].enabled;
         rb_cfg.channels[ch].pixel_count = last_known_good_snapshot_.addressable[ch].pixels;
         rb_cfg.channels[ch].addressable_type = last_known_good_snapshot_.addressable[ch].type;
@@ -238,7 +238,7 @@ esp_err_t OutputController::rollback_to_last_good_topology() {
         topology_rollback_failures_++;
         topology_valid_.store(false, std::memory_order_release);
         output_enabled_.store(false, std::memory_order_release);
-        Pca9685Driver::force_disable_outputs();
+        PwmDriver::force_disable_outputs();
         return err;
     }
 
@@ -249,7 +249,7 @@ esp_err_t OutputController::rollback_to_last_good_topology() {
         topology_rollback_failures_++;
         topology_valid_.store(false, std::memory_order_release);
         output_enabled_.store(false, std::memory_order_release);
-        Pca9685Driver::force_disable_outputs();
+        PwmDriver::force_disable_outputs();
         return bo.result;
     }
 
@@ -261,7 +261,7 @@ esp_err_t OutputController::rollback_to_last_good_topology() {
             topology_rollback_failures_++;
             topology_valid_.store(false, std::memory_order_release);
             output_enabled_.store(false, std::memory_order_release);
-            Pca9685Driver::force_disable_outputs();
+            PwmDriver::force_disable_outputs();
             return err;
         }
     }
@@ -312,18 +312,22 @@ esp_err_t OutputController::reconfigure_on_output_core(const DeviceConfig& cfg) 
         return err;
     };
 
+    for (uint8_t ch = 0; ch < kChannelCount; ++ch) {
+        if (cfg.channels[ch].enabled && !channel_present(ch))
+            return abort_preswap(ESP_ERR_INVALID_ARG, "channel_not_present");
+    }
     // Step 1: Validate config
     const bool pwm_ok = pwm_available_.load(std::memory_order_acquire);
     if (!pwm_ok) {
-        for (uint8_t ch = 8; ch < 16; ++ch) {
+        for (uint8_t ch = 8; ch < 8 + MAX_PWM_CHANNELS; ++ch) {
             if (cfg.channels[ch].enabled) {
-                ESP_LOGE("output", "Reconfigure validation: channel[%u] (P%u) is enabled, but PCA9685 driver is unavailable", ch, ch - 7);
-                return abort_preswap(ESP_ERR_NOT_FOUND, "pca9685_unavailable");
+                ESP_LOGE("output", "Reconfigure validation: channel[%u] (P%u) is enabled, but PWM driver is unavailable", ch, ch - 7);
+                return abort_preswap(ESP_ERR_NOT_FOUND, "pwm_unavailable");
             }
         }
     }
 
-    for (uint8_t ch = 0; ch < 8; ++ch) {
+    for (uint8_t ch = 0; ch < MAX_RMT_LANES; ++ch) {
         const ChannelConfig& ccfg = cfg.channels[ch];
         if (ccfg.enabled) {
             if (ccfg.pixel_count > MAX_PIXELS) {
@@ -353,7 +357,7 @@ esp_err_t OutputController::reconfigure_on_output_core(const DeviceConfig& cfg) 
 
     // Step 4: Gate PCA /OE
     power_diagnostics_.command_confirmed = false;
-    const esp_err_t inhibit_err = Pca9685Driver::disable_outputs();
+    const esp_err_t inhibit_err = PwmDriver::disable_outputs();
     if (inhibit_err != ESP_OK) {
         // Preserve the old topology and stop accepting light. An emergency
         // zero write is still useful when the GPIO operation was rejected.
@@ -397,7 +401,7 @@ esp_err_t OutputController::reconfigure_on_output_core(const DeviceConfig& cfg) 
     if (pwm_ok) {
         const esp_err_t pwm_clr = pwm_.clear();
         if (pwm_clr != ESP_OK) {
-            Pca9685Driver::force_disable_outputs();
+            PwmDriver::force_disable_outputs();
             ESP_LOGE("output", "OUTPUT_RECONFIG candidate_failed_postswap: PWM clear failed: %s", esp_err_to_name(pwm_clr));
             topology_reconfigure_failures_++;
             last_fault_domain_.store(OutputFaultDomain::Topology, std::memory_order_release);
@@ -405,10 +409,10 @@ esp_err_t OutputController::reconfigure_on_output_core(const DeviceConfig& cfg) 
             unlock();
             return (rb_err == ESP_OK) ? pwm_clr : rb_err;
         }
-        for (uint8_t ch = 8; ch < 16; ++ch) {
+        for (uint8_t ch = 8; ch < 8 + MAX_PWM_CHANNELS; ++ch) {
             const ChannelConfig& ccfg = cfg.channels[ch];
             if (ccfg.enabled) {
-                ESP_LOGI("output", "Channel[%u] (P%u) -> PCA9685 channel %u", ch, ch - 7, ch - 8);
+                ESP_LOGI("output", "Channel[%u] (P%u) -> %s channel %u", ch, ch - 7, OutputCapabilities::kPwmBackend, ch - 8);
             }
         }
     }
@@ -417,7 +421,7 @@ esp_err_t OutputController::reconfigure_on_output_core(const DeviceConfig& cfg) 
     topology_generation_++;
     last_known_good_snapshot_.valid = true;
     last_known_good_snapshot_.generation = topology_generation_;
-    for (uint8_t ch = 0; ch < 8; ++ch) {
+    for (uint8_t ch = 0; ch < MAX_RMT_LANES; ++ch) {
         last_known_good_snapshot_.addressable[ch].enabled = cfg.channels[ch].enabled;
         last_known_good_snapshot_.addressable[ch].pixels = cfg.channels[ch].pixel_count;
         last_known_good_snapshot_.addressable[ch].type = cfg.channels[ch].addressable_type;
@@ -456,7 +460,7 @@ BlackoutResult OutputController::blackout_locked() {
         return res;
     }
 #endif
-    const esp_err_t inhibit_err = Pca9685Driver::disable_outputs();
+    const esp_err_t inhibit_err = PwmDriver::disable_outputs();
     AddressableCommitResult a_res = pixels_.blackout();
     const esp_err_t zero_err = pwm_available_.load(std::memory_order_acquire) ? pwm_.clear() : ESP_OK;
     const esp_err_t p_err = inhibit_err != ESP_OK ? inhibit_err : zero_err;
@@ -486,7 +490,7 @@ void OutputController::latch_estop() {
     estop_latched_.store(true, std::memory_order_release);
     output_enabled_.store(false, std::memory_order_release);
     last_fault_domain_.store(OutputFaultDomain::Safety, std::memory_order_release);
-    Pca9685Driver::force_disable_outputs();
+    PwmDriver::force_disable_outputs();
     portEXIT_CRITICAL(&safety_gate_mux_);
 
     // 3. Acquire output lock and blackout
@@ -544,17 +548,17 @@ esp_err_t OutputController::recover_pca_on_output_core() {
 #endif
     const int core = xPortGetCoreID();
     if (core != 1) {
-        ESP_LOGE("output", "PCA recovery called on invalid core=%d (CPU1 required)", core);
+        ESP_LOGE("output", "PWM recovery called on invalid core=%d (CPU1 required)", core);
         return ESP_ERR_INVALID_STATE;
     }
     lock();
     const bool output_was_confirmed = power_diagnostics_.command_confirmed;
     power_diagnostics_.command_confirmed = false;
-    Pca9685Driver::disable_outputs();
+    PwmDriver::disable_outputs();
     esp_err_t err = pwm_.recover();
     if (err != ESP_OK) {
         last_fault_domain_.store(OutputFaultDomain::PcaI2c, std::memory_order_release);
-        Pca9685Driver::disable_outputs();
+        PwmDriver::disable_outputs();
     } else {
         // init may have left PWM unavailable. Verified recovery restores it,
         // while OE and the controller's emergency/output gates stay unchanged.
@@ -574,7 +578,7 @@ void OutputController::set_output_enabled(bool enabled) {
     lock();
     output_enabled_.store(enabled, std::memory_order_release);
     if (!enabled) {
-        Pca9685Driver::disable_outputs();
+        PwmDriver::disable_outputs();
         blackout_locked();
     }
     // When enabling: arm controller, KEEP /OE HIGH.
@@ -616,7 +620,7 @@ AddressableDriver& OutputTransaction::pixels() {
     return controller_->pixels();
 }
 
-Pca9685Driver& OutputTransaction::pwm() {
+PwmDriver& OutputTransaction::pwm() {
     return controller_->pwm();
 }
 
@@ -698,7 +702,7 @@ esp_err_t OutputController::try_commit_locked(const OutputPowerRequest* power_re
     if (estop_latched_.load(std::memory_order_acquire) ||
         !output_enabled_.load(std::memory_order_acquire) ||
         !topology_valid_.load(std::memory_order_acquire)) {
-        Pca9685Driver::disable_outputs();
+        PwmDriver::disable_outputs();
         BlackoutResult b_res = blackout_locked();
         esp_err_t err = (b_res.addressable_result != ESP_OK) ? b_res.addressable_result :
                         (b_res.pwm_result != ESP_OK) ? b_res.pwm_result : ESP_ERR_INVALID_STATE;
@@ -758,7 +762,7 @@ esp_err_t OutputController::try_commit_locked(const OutputPowerRequest* power_re
         if (estop_latched_.load(std::memory_order_acquire) ||
             !output_enabled_.load(std::memory_order_acquire) ||
             !topology_valid_.load(std::memory_order_acquire)) {
-            Pca9685Driver::force_disable_outputs();
+            PwmDriver::force_disable_outputs();
             err2 = ESP_ERR_INVALID_STATE;
         } else if (pwm_available_.load(std::memory_order_acquire)) {
             err2 = pwm_.enable_outputs();
@@ -794,7 +798,7 @@ esp_err_t OutputController::try_commit_locked(const OutputPowerRequest* power_re
         } else if (err2 != ESP_OK) {
             last_fault_domain_.store(OutputFaultDomain::PcaI2c, std::memory_order_release);
         }
-        Pca9685Driver::disable_outputs();
+        PwmDriver::disable_outputs();
         blackout_locked(); // Deterministic blackout on failed commit!
     } else {
         if (last_fault_domain_.load(std::memory_order_relaxed) != OutputFaultDomain::Safety) {
@@ -812,7 +816,8 @@ esp_err_t OutputController::try_commit_locked(const OutputPowerRequest* power_re
 }
 
 power_model::Load OutputController::channel_power_locked(uint8_t ch) const {
-    power_model::Load load;
+    power_model::Load load{};
+    if (!channel_present(ch)) return load;
     if (ch < AddressableDriver::kLanes) {
         if (!pixels_.configured(ch)) return load;
         const uint16_t count = pixels_.configured_pixels(ch);
@@ -903,12 +908,12 @@ OutputPowerDiagnostics OutputController::enforce_power_guard_locked(const Output
     power_model::Load channels[kChannelCount]{};
     power_model::Load requested;
     for (uint8_t ch = 0; ch < kChannelCount; ++ch) {
-        if (ch >= 8 && !power_cfg_.channels[ch].enabled) pwm_.set(ch - 8, 0);
+        if (ch >= 8 && channel_present(ch) && !power_cfg_.channels[ch].enabled) pwm_.set(ch - 8, 0);
         channels[ch] = channel_power_locked(ch);
         requested += channels[ch];
     }
     auto scale_channel = [&](uint8_t ch, uint16_t scale) {
-        if (scale == power_model::kFullScale) return;
+        if (!channel_present(ch) || scale == power_model::kFullScale) return;
         if (ch < 8) {
             pixels_.scale_lane(ch, scale);
         } else if (is_pwm_available()) {
