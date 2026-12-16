@@ -1,0 +1,44 @@
+{
+  "LumiGrid": {
+    "width": 2240,
+    "height": 1600,
+    "alt": "LumiGrid Compact controller and R10 handset in graphite, shown together.",
+    "bytes": 150720
+  },
+  "Compact": {
+    "width": 1760,
+    "height": 1760,
+    "alt": "Compact Rev E with its threaded antenna jack, vent slots and labelled terminal access.",
+    "bytes": 83548
+  },
+  "R10": {
+    "width": 1760,
+    "height": 1760,
+    "alt": "R10 with a colour screen, twin encoder knobs and ten marked channel keys.",
+    "bytes": 113002
+  },
+  "Boards": {
+    "width": 2240,
+    "height": 1600,
+    "alt": "Both cases open with the key switches, rotary encoders and controller terminals exposed.",
+    "bytes": 190628
+  },
+  "Face": {
+    "width": 2048,
+    "height": 1536,
+    "alt": "Front view of the LumiGrid controller and remote.",
+    "bytes": 104628
+  },
+  "Antenna": {
+    "width": 2240,
+    "height": 1260,
+    "alt": "Both antenna connections viewed from the top ends of the cases.",
+    "bytes": 100908
+  },
+  "Exploded": {
+    "width": 2000,
+    "height": 2000,
+    "alt": "Separated housings, electronics, display, knobs, battery and printed overlay.",
+    "bytes": 164610
+  }
+}

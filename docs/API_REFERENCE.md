@@ -3,7 +3,7 @@
 This inventory is generated from `LumigridLedNode/components/factory/FactoryApi.cpp`.
 It lists registered methods, routes and handler guards, not guessed endpoints.
 For request/response fields, read the named handler and its matching adapter in
-`lumigrid-lander-main/src/lib/api/`. The original detailed reference is retained
+`firmware-ui/src/lib/api/`. The original detailed reference is retained
 as a [historical document](history/2026-10-21/API_REFERENCE.md), not the current contract.
 
 ## Transport and authorization

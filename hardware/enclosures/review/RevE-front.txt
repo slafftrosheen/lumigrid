@@ -1,0 +1,3 @@
+info: clamp_estimate at clamp: clamp force about 29.25 US tons (260.2 kN) for 1 cavity at 3.25 tons/in2 (range 3.25-3.25) plus 15%
+info: rules_general at rules: the verdicts are cad general rules (version 2026-11-10): general practice drawn from published design guides, and cad's own floors where no guide states a limit (each labelled by its source), no shop's limits Hint: for a named shop, compare the measurements with its own published limits
+OK cad/mould/RevE-front.step: molding along 0,0,-1: walls 11968.7 mm2, zero-draft 0 mm2, min wall draft 2 deg, undercut candidates 0 mm2, projected 5048.5 mm2, depth 17.3 mm, nominal wall 2 mm, clamp ~29.25 tons

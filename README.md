@@ -4,6 +4,12 @@ Local lighting control for an ESP32 LED node, with a device-hosted interface and
 
 **Compact Rev E** uses five addressable lanes and five hardware PWM channels on a 50 × 71 mm board. Use the `rev-e` environment for this PCB. The default `factory` image targets earlier 8 + 8 controllers with a PCA9685 and uses different pins.
 
+### Hardware and enclosures
+
+- [Compact and R10 enclosure drawings, prototype prints and fit reports](hardware/enclosures/README.md)
+- [R10 Rev A handset electronics](hardware/remote-r10/README.md) · [PET panel](hardware/remote-concept/R10-panel.svg)
+- [Public product site source](https://github.com/slafftrosheen/RFWS)
+
 ### Rev E prototype files
 
 - [KiCad project and wiring](hardware/controller-rev-e/) · [Assembly guide](hardware/controller-rev-e/assembly/README.txt) · [Power and bench checks](hardware/controller-rev-e/POWER.md)
@@ -35,14 +41,14 @@ Confirm JLCPCB part matches and rotations before assembly. Physical Wi-Fi, timin
 | --- | --- |
 | `LumigridLedNode/` | ESP-IDF firmware, PlatformIO environments and hardware validation scripts |
 | [`hardware/controller/`](hardware/controller/) | KiCad board, wiring, fabrication, assembly and electrical review for prototype qualification |
-| `lumigrid-lander-main/` | Public site, docs reader, operator dashboard and embedded HTML source |
+| `firmware-ui/` | Firmware dashboard, commissioning tools, local guides and embedded HTML source |
 | [`lumigrid-pi-display/`](lumigrid-pi-display/) | Raspberry Pi 4 matrix controller, scene playlist, sensor, simulator and local web controls |
 | `docs/` | Shared current guides and historical evidence |
 | `design/` | Shared visual tokens and component guidance |
 | `scripts/` | Cross-project checks and documentation synchronization |
 
-The firmware generates its compressed dashboard from `lumigrid-lander-main/embedded/dashboard.html`. This is separate from the SvelteKit dashboard.
+The firmware generates its compressed dashboard from `firmware-ui/embedded/dashboard.html`. This is separate from the SvelteKit dashboard.
 
-From the web project run `npm ci`, then `npm run dev` (Node.js 20+). Run `python scripts/sync_documentation.py` from the repository root after changing firmware routes, limits or guides; add `--check` to detect drift. Web dev/build commands refresh the same bundle.
+From the firmware-ui folder run `npm ci`, then `npm run dev` (Node.js 20+). Run `python scripts/sync_documentation.py` from the repository root after changing firmware routes, limits or guides; add `--check` to detect drift. Web dev/build commands refresh the same bundle.
 
 Historical reports under `docs/history/2026-10-21/` apply only to their recorded revisions. Source inspection, host tests, browser checks and physical measurements are distinct evidence.

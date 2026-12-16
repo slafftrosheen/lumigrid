@@ -36,6 +36,6 @@ The Wi-Fi task runs on CPU0. CPU1 allocates the five priority-3 RMT channels wit
 
 ## Rebuild and regression
 
-Use Node with the locked dashboard dependencies installed in `lumigrid-lander-main`. Run `pio run -e rev-e` in `LumigridLedNode` with PlatformIO and espressif32 6.7.0. If Git converted the managed dependencies to CRLF, build in a clean source copy excluding `.pio` and `managed_components` so ESP-IDF restores dependencies from the lock file. Preserve the sibling dashboard and docs directories. Never substitute the default environment.
+Use Node with the locked dashboard dependencies installed in `firmware-ui`. Run `pio run -e rev-e` in `LumigridLedNode` with PlatformIO and espressif32 6.7.0. If Git converted the managed dependencies to CRLF, build in a clean source copy excluding `.pio` and `managed_components` so ESP-IDF restores dependencies from the lock file. Preserve the sibling dashboard and docs directories. Never substitute the default environment.
 
 Run `python scripts/test_rev_e.py` with a C++17 host compiler, then `python scripts/test_output_drivers.py` for earlier boards. These tests use simulated peripheral boundaries. The built firmware still requires physical Wi-Fi, timing and power verification.

@@ -1,0 +1,35 @@
+﻿Scope,References,Value or requirement,KiCad footprint,Per R10,For 1000,Reference MPN,LCSC reference,Rev E,Web USD each,Target USD each,Target basis,Link
+PCB,U1,ESP32-WROOM-32UE-N8,ESP32-WROOM-32UE,1,1000,ESP32-WROOM-32UE-N8,C701345,Yes,3.2753,2.85,RFQ target,https://www.lcsc.com/product-detail/C701345.html
+External,ANT1,2.4 GHz adhesive antenna with coax,,1,1000,BW2.4FNX26-10B1,C496563,Yes,0.2765,0.2765,Catalog,https://www.lcsc.com/product-detail/C496563.html
+External,LCD1,"2 in SPI TFT, 320 × 240, ST7789",,1,1000,HS20HS072RX,C5329582,No,2.1735,1.80,RFQ target,https://www.lcsc.com/product-detail/C5329582.html
+PCB,J1,LCD 2in SPI / 12P,HCTL12,1,1000,HC-FPC-05-09-12RLTAG,C5213751,No,0.0591,0.0591,Catalog,https://www.lcsc.com/product-detail/C5213751.html
+PCB,ENC1 ENC2,EC11E / LEFT,EC11E,2,2000,EC11E15244B2,C470754,No,1.2581,0.28,RFQ alternate required,https://www.lcsc.com/product-detail/C470754.html
+PCB,SW1 SW2 SW3 SW4 SW5 SW6 SW7 SW8 SW9 SW10,A1 / PIXEL,TS1187,10,10000,TS-1187A-B-C-B,C692460,No,0.0218,0.0218,Catalog,https://www.lcsc.com/product-detail/C692460.html
+PCB,U2,TCA9535PWR (UMW),TSSOP24,1,1000,TCA9535PWR(UMW),C22396388,No,0.2480,0.2480,Catalog,https://www.lcsc.com/product-detail/C22396388.html
+PCB,J2,USB-C 5V,USB6,1,1000,TYPE-C 6P(073),C668623,No,0.0263,0.0263,Catalog,https://www.lcsc.com/product-detail/C668623.html
+PCB,J3,PH / 1S PACK,JST_PH3,1,1000,B3B-PH-K-S(LF)(SN),C131339,No,0.0224,0.0224,Catalog,https://www.lcsc.com/product-detail/C131339.html
+PCB,U3,BQ25185DLHR,DLH10,1,1000,BQ25185DLHR,C19725033,No,0.9201,0.9201,Catalog,https://www.lcsc.com/product-detail/C19725033.html
+PCB,D1,TPD4E1U06,DCK6,1,1000,TPD4E1U06DCKR,C2987062,Yes,0.0520,0.0520,Catalog,https://www.lcsc.com/product-detail/C2987062.html
+PCB,U4,TPS63802DLAR,DLA10,1,1000,TPS63802DLAR,C2845237,No,0.5787,0.5787,Catalog,https://www.lcsc.com/product-detail/C2845237.html
+PCB,L1,470 nH,WIP252012P,1,1000,WIP252012P-R47ML,C964119,No,0.0183,0.0183,Catalog,https://www.lcsc.com/product-detail/C964119.html
+PCB,Q1,AO3400A,SOT23,1,1000,AO3400A,C20917,Yes,0.0468,0.0468,Catalog,https://www.lcsc.com/product-detail/C20917.html
+PCB,C1 C2 C3 C4 C5 C6,100n,C0603,6,6000,0603B104K500NT,C30926,Yes,0.0023,0.0023,Catalog,https://www.lcsc.com/product-detail/C30926.html
+PCB,C7 C8 C9,1u,C0603,3,3000,CL10A105KB8NNNC,C15849,Yes,0.0058,0.0058,Catalog,https://www.lcsc.com/product-detail/C15849.html
+PCB,C10 C11,4u7,C0805,2,2000,CL21A475KOFNNNE,C1746,No,0.0266,0.0266,Catalog,https://www.lcsc.com/product-detail/C1746.html
+PCB,C12 C13,10u,C0805,2,2000,CL21B106KPQNNNE,C32635,Yes,0.0233,0.0233,Catalog,https://www.lcsc.com/product-detail/C32635.html
+PCB,C14 C15 C16,22u,C0805,3,3000,CL21A226MPQNNNE,C29277,Yes,0.0149,0.0149,Catalog,https://www.lcsc.com/product-detail/C29277.html
+PCB,R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R12 R13 R14 R15 R16 R17 R39 R40,10k,R0603,19,19000,0603WAF1002T5E,C25804,Yes,0.0011,0.0011,Catalog,https://www.lcsc.com/product-detail/C25804.html
+PCB,R18 R19,4k7,R0603,2,2000,0603WAF4701T5E,C23162,Yes,0.0013,0.0013,Catalog,https://www.lcsc.com/product-detail/C23162.html
+PCB,R20 R21 R22 R23 R24,47k,R0603,5,5000,0603WAF4702T5E,C25819,Yes,0.0029,0.0029,Catalog,https://www.lcsc.com/product-detail/C25819.html
+PCB,R25 R26 R27 R28,22,R0603,4,4000,0603WAF220JT5E,C23345,Yes,0.0011,0.0011,Catalog,https://www.lcsc.com/product-detail/C23345.html
+PCB,R29,100,R0603,1,1000,0603WAF1000T5E,C22775,Yes,0.0013,0.0013,Catalog,https://www.lcsc.com/product-detail/C22775.html
+PCB,R30 R31,5k1,R0603,2,2000,0603WAF5101T5E,C23186,No,0.0011,0.0011,Catalog,https://www.lcsc.com/product-detail/C23186.html
+PCB,R32,18k,R0603,1,1000,0603WAF1802T5E,C25810,No,0.0013,0.0013,Catalog,https://www.lcsc.com/product-detail/C25810.html
+PCB,R33,1k,R0603,1,1000,0603WAF1001T5E,C21190,No,0.0012,0.0012,Catalog,https://www.lcsc.com/product-detail/C21190.html
+PCB,R34,510k,R0603,1,1000,0603WAF5103T5E,C23192,No,0.0011,0.0011,Catalog,https://www.lcsc.com/product-detail/C23192.html
+PCB,R35,22k,R0603,1,1000,0603WAF2202T5E,C31850,Yes,0.0016,0.0016,Catalog,https://www.lcsc.com/product-detail/C31850.html
+PCB,R36,100k,R0603,1,1000,0603WAF1003T5E,C25803,No,0.0016,0.0016,Catalog,https://www.lcsc.com/product-detail/C25803.html
+PCB,R37 R38,1M,R0603,2,2000,0603WAF1004T5E,C22935,No,0.0012,0.0012,Catalog,https://www.lcsc.com/product-detail/C22935.html
+External,OV1,"Embossed PET overlay, 80 × 140 mm",,1,1000,Custom artwork,,No,0.71989,0.71989,Calculator,https://www.lcsc.com/front-panel/custom-quote
+External,BAT1,Protected 1S 2000 mAh LiPo + NTC,,1,1000,To source,,No,,1.80,RFQ target,https://www.lcsc.com/sourcing-and-shared-benefits
+External,K1 K2,"Black 22 mm knobs, 6 mm D bore",,2,2000,To source,,No,,0.12,RFQ target,https://www.lcsc.com/sourcing-and-shared-benefits

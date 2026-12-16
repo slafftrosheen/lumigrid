@@ -1,0 +1,2 @@
+E 15 parts, 25 possible overlaps checked. Clashes []
+R 56 parts, 66 possible overlaps checked. Clashes []

@@ -1,0 +1,8 @@
+RevE-front removed mm3 793.321
+RevE-front True 1 Vector: (X=72, Y=76.2, Z=17.3) 17730.92
+RevE-rear removed mm3 0.0
+RevE-rear True 1 Vector: (X=72, Y=76.2, Z=7.3) 12700.15
+E-PCB True 1 Vector: (X=50, Y=71, Z=1.6) 5680.0
+RevE-rail True 1 Vector: (X=8.4, Y=52, Z=6.75) 2713.54
+12 wire and 12 tool paths clear of shells
+E CLASHES {}

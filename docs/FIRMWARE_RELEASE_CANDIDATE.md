@@ -48,7 +48,7 @@ The build pins PlatformIO 6.2.0 in CI, the Espressif32 platform to 6.7.0 and ESP
 
 ```sh
 python -m pip install platformio==6.2.0
-npm ci --prefix lumigrid-lander-main
+npm ci --prefix firmware-ui
 cd LumigridLedNode
 pio run -e factory -e test
 ```

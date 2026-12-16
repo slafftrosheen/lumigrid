@@ -26,4 +26,4 @@ if env.subst("$PIOENV") in ("factory", "rev-e", "test", "rollback-test"):
     env.AddPostAction("$BUILD_DIR/${PROGNAME}.bin", check_storage_budget)
 
 # Firmware and npm builds share one deterministic, parser-based asset generator.
-subprocess.run(["node", env.subst("$PROJECT_DIR/../lumigrid-lander-main/scripts/build-embedded.mjs")], check=True)
+subprocess.run(["node", env.subst("$PROJECT_DIR/../firmware-ui/scripts/build-embedded.mjs")], check=True)
