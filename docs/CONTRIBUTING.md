@@ -6,7 +6,7 @@ The documentation sync hooks require Python 3.9+ on PATH as `python`, alongside 
 
 ## Web
 
-From `lumigrid-lander-main/`, with Node.js 20+:
+From `firmware-ui/`, with Node.js 20+:
 
 ```powershell
 npm ci

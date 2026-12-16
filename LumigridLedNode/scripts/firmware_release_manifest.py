@@ -28,9 +28,9 @@ FLASH_CONFIG = {
     "PARTITION_TABLE_OFFSET": 0x8000, "BOOTLOADER_OFFSET_IN_FLASH": 0x1000,
 }
 SOURCE_PATHS = [
-    "LumigridLedNode", "lumigrid-lander-main/embedded/dashboard.html",
-    "lumigrid-lander-main/scripts/build-embedded.mjs",
-    "lumigrid-lander-main/package.json", "lumigrid-lander-main/package-lock.json",
+    "LumigridLedNode", "firmware-ui/embedded/dashboard.html",
+    "firmware-ui/scripts/build-embedded.mjs",
+    "firmware-ui/package.json", "firmware-ui/package-lock.json",
 ]
 GENERATED_PATHS = {
     "LumigridLedNode/generated/dashboard_assets.hpp",

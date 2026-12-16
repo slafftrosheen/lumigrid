@@ -30,7 +30,7 @@ if sys.stderr.encoding != "utf-8":
     sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding="utf-8", errors="replace")
 
 ROOT = Path(__file__).resolve().parents[1]
-DASHBOARD_SRC = ROOT / "lumigrid-lander-main" / "src"
+DASHBOARD_SRC = ROOT / "firmware-ui" / "src"
 API_DIR = DASHBOARD_SRC / "lib" / "api"
 LEGACY_COMPAT_FILE = API_DIR / "legacy.ts"
 FIRMWARE_API_FILE = API_DIR / "firmware.ts"

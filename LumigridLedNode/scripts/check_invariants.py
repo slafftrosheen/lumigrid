@@ -114,7 +114,7 @@ for ext in ["*.cpp", "*.hpp", "*.h", "*.c"]:
         check_file_contains(f, universal_creds)
 
 # Scan frontend source files, allowing only test files
-FRONTEND_SRC = REPO_ROOT / "lumigrid-lander-main" / "src"
+FRONTEND_SRC = REPO_ROOT / "firmware-ui" / "src"
 if FRONTEND_SRC.exists():
     for f in FRONTEND_SRC.rglob("*.*"):
         if f.suffix in [".ts", ".svelte", ".js", ".mjs"]:
@@ -343,8 +343,8 @@ credential_forbidden = [
     ("lg_%02x%02x%02x%02x", "Forbidden MAC-derived password format 'lg_%02x%02x%02x%02x'"),
 ]
 cred_check_dirs = [
-    REPO_ROOT / "lumigrid-lander-main" / "src",
-    REPO_ROOT / "lumigrid-lander-main" / "embedded",
+    REPO_ROOT / "firmware-ui" / "src",
+    REPO_ROOT / "firmware-ui" / "embedded",
     NODE_DIR / "main",
     NODE_DIR / "components" / "auth",
     NODE_DIR / "components" / "network",

@@ -9,7 +9,7 @@ The target is `esp32dev` with **8 MB flash**. Verify the actual board and wiring
 Install web dependencies first: firmware builds use the embedded asset generator.
 
 ```powershell
-cd lumigrid-lander-main
+cd firmware-ui
 npm ci
 npm run build:embedded
 cd ../LumigridLedNode

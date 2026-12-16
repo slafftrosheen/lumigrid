@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 
 const DESIGN_DIR = path.join(__dirname, '../design');
-const LANDER_OUT = path.join(__dirname, '../lumigrid-lander-main/src/lib/tokens.ts');
+const LANDER_OUT = path.join(__dirname, '../firmware-ui/src/lib/tokens.ts');
 const NODE_OUT = path.join(__dirname, '../LumigridLedNode/main/html/css/tokens.css');
 
 function loadJson(filename) {

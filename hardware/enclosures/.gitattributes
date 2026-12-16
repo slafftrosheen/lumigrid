@@ -1,0 +1,5 @@
+# Preserve CAD and report bytes across platforms.
+* -text whitespace=cr-at-eol
+*.step binary
+*.stl binary
+*.blend binary

@@ -1,0 +1,8 @@
+96 footprints 538 segments 139 vias 0 off-axis []
+widths {'/SYS': 0.22, '/VDD': 0.2, '/SW_B': 0.24, '/SW_A': 0.24, '/VBUS': 0.22, '/BAT': 0.2}
+near drill to same net pad []
+switches, encoder axes, J1, J2, J3, U3 and U4 checked
+/SW_A 2.836396103067893
+/SW_B 2.836396103067893
+parts 78
+Netlist parity 293 distinct component pin assignments

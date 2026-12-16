@@ -1,0 +1,5 @@
+#VRML V2.0 utf8
+# LumiGrid R10 indicative envelope only
+Transform {translation 0.0 0.0 0.24409448818897636  children [ Shape {appearance Appearance { material Material { diffuseColor .21 .22 .235 specularColor 0.22 0.22 0.22 shininess 0.35 } } geometry Box {size 0.984251968503937 0.7874015748031495 0.45669291338582674} } ] }
+Transform {translation -0.44094488188976383 0.0 0.11023622047244093  children [ Shape {appearance Appearance { material Material { diffuseColor .68 .70 .72 specularColor 0.22 0.22 0.22 shininess 0.35 } } geometry Box {size 0.12598425196850394 0.7637795275590551 0.1889763779527559} } ] }
+Transform {translation 0.44094488188976383 0.0 0.11023622047244093  children [ Shape {appearance Appearance { material Material { diffuseColor .68 .70 .72 specularColor 0.22 0.22 0.22 shininess 0.35 } } geometry Box {size 0.12598425196850394 0.7637795275590551 0.1889763779527559} } ] }

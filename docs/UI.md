@@ -1,6 +1,6 @@
-# Dashboard and public site
+# Firmware and operator dashboards
 
-The controller serves its embedded dashboard at `/`, `/index.html`, `/dashboard`. Edit `lumigrid-lander-main/embedded/dashboard.html`; `npm run build:embedded` and the firmware pre-build hook generate compressed C++ assets. It is not the compiled Svelte dashboard.
+The controller serves its embedded dashboard at `/`, `/index.html`, `/dashboard`. Edit `firmware-ui/embedded/dashboard.html`; `npm run build:embedded` and the firmware pre-build hook generate compressed C++ assets. It is not the compiled Svelte dashboard.
 
 ## External dashboard
 
@@ -18,8 +18,6 @@ The storage boundary is not fully consolidated: `auth/nodeAuth.ts` also uses ses
 
 Firmware uses HTTP/WS; `transport.ts` constructs those schemes and reports blocked HTTPS-to-local requests. Open the device page when an HTTPS browser context blocks direct control.
 
-## Public content
+## Product information
 
-The landing page describes implemented workflows and bounded capacities. It does not promise installation contracts, testimonials, flicker certification, sync accuracy, environmental ratings or a firmware release. Documentation is built from root guides, with historical material labeled separately.
-
-Sources: web `src/routes/dashboard/`, `src/lib/api/scenes.ts`, `src/lib/api/transport.ts`, `src/lib/state/`, `src/lib/auth/`, `embedded/dashboard.html`; firmware `FactoryApi::serve_dashboard`.
+The public site lives in [RFWS](https://github.com/slafftrosheen/RFWS). The local firmware workspace provides the dashboard, setup guide and bundled documentation. Historical material is labeled separately.
