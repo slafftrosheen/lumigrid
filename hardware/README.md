@@ -4,13 +4,19 @@ The four current products use five PCBs. The M1 controller requires both M1 and 
 
 | Product | Board | JLCPCB Gerbers and drills | Assembly BOM | Placement | Assembly pack |
 |---|---|---|---|---|---|
-| Compact | [Rev E](controller-rev-e/) | [PCB](controller-rev-e/LumiGrid-RevE-JLCPCB.zip) | [BOM](controller-rev-e/assembly/JLCPCB-BOM.csv) | [CPL](controller-rev-e/assembly/CPL.csv) | [ZIP](controller-rev-e/LumiGrid-RevE-assembly.zip) |
-| R10 | [R10](remote-r10/) | [PCB](remote-r10/LumiGrid-R10-JLCPCB.zip) | [BOM](remote-r10/assembly/JLCPCB-BOM.csv) | [CPL](remote-r10/assembly/CPL.csv) | [ZIP](remote-r10/LumiGrid-R10-assembly.zip) |
-| M1 logic | [M1](mini/M1/) | [PCB](mini/M1/LumiGrid-M1-JLCPCB.zip) | [BOM](mini/M1/assembly/JLCPCB-BOM.csv) | [CPL](mini/M1/assembly/CPL.csv) | [ZIP](mini/M1/LumiGrid-M1-assembly.zip) |
-| M1 power | [P40](mini/P40/) | [PCB](mini/P40/LumiGrid-P40-JLCPCB.zip) | [BOM](mini/P40/assembly/JLCPCB-BOM.csv) | [CPL](mini/P40/assembly/CPL.csv) | [ZIP](mini/P40/LumiGrid-P40-assembly.zip) |
-| R2 | [R2](mini/R2/) | [PCB](mini/R2/LumiGrid-R2-JLCPCB.zip) | [BOM](mini/R2/assembly/JLCPCB-BOM.csv) | [CPL](mini/R2/assembly/CPL.csv) | [ZIP](mini/R2/LumiGrid-R2-assembly.zip) |
+| Compact | [Rev E](controller-rev-e/) | [Download PCB ZIP](https://raw.githubusercontent.com/slafftrosheen/lumigrid/main/hardware/controller-rev-e/LumiGrid-RevE-JLCPCB.zip) | [BOM](controller-rev-e/assembly/JLCPCB-BOM.csv) | [CPL](controller-rev-e/assembly/CPL.csv) | [ZIP](controller-rev-e/LumiGrid-RevE-assembly.zip) |
+| R10 | [R10](remote-r10/) | [Download PCB ZIP](https://raw.githubusercontent.com/slafftrosheen/lumigrid/main/hardware/remote-r10/LumiGrid-R10-JLCPCB.zip) | [BOM](remote-r10/assembly/JLCPCB-BOM.csv) | [CPL](remote-r10/assembly/CPL.csv) | [ZIP](remote-r10/LumiGrid-R10-assembly.zip) |
+| M1 logic | [M1](mini/M1/) | [Download PCB ZIP](https://raw.githubusercontent.com/slafftrosheen/lumigrid/main/hardware/mini/M1/LumiGrid-M1-JLCPCB.zip) | [BOM](mini/M1/assembly/JLCPCB-BOM.csv) | [CPL](mini/M1/assembly/CPL.csv) | [ZIP](mini/M1/LumiGrid-M1-assembly.zip) |
+| M1 power | [P40](mini/P40/) | [Download PCB ZIP](https://raw.githubusercontent.com/slafftrosheen/lumigrid/main/hardware/mini/P40/LumiGrid-P40-JLCPCB.zip) | [BOM](mini/P40/assembly/JLCPCB-BOM.csv) | [CPL](mini/P40/assembly/CPL.csv) | [ZIP](mini/P40/LumiGrid-P40-assembly.zip) |
+| R2 | [R2](mini/R2/) | [Download PCB ZIP](https://raw.githubusercontent.com/slafftrosheen/lumigrid/main/hardware/mini/R2/LumiGrid-R2-JLCPCB.zip) | [BOM](mini/R2/assembly/JLCPCB-BOM.csv) | [CPL](mini/R2/assembly/CPL.csv) | [ZIP](mini/R2/LumiGrid-R2-assembly.zip) |
 
-The PCB ZIP contains artwork and drills only. Upload this first. Match the extracted BOM and CPL separately. Run prepare_cam.py with KiCad 10.0.8 kicad-cli on PATH to recheck the boards and regenerate supplier files. The Rev E export additionally checks the drawing commands against the reviewed X2 set. Review the footprint offsets again after layout changes.
+The download links serve the current main branch. Select the unopened file ending in `-JLCPCB.zip` at the PCB upload step. Wait for the preview and verify **four copper layers** and the [board dimensions](ASSEMBLY.md). The assembly ZIP contains the BOM and placement CSVs for the later assembly step. M1 and P40 each need their own upload.
+
+### Offline verification
+
+Run `python hardware/verify_cam.py` from the repository root with `gerbonara==1.6.3` installed. It opens all five ZIPs locally and checks their layer sets, outline continuity, dimensions and drill counts. Supplier preview and production approval remain separate checks.
+
+To regenerate just the four newer boards with KiCad 10.0.8 on PATH, run `python hardware/prepare_cam.py kicad-cli R10 R2 M1 P40`. Omitting the board names rebuilds all five. Rev E also checks drawing commands against its reviewed X2 set. Review footprint offsets after any layout change and refresh the relevant SHA256SUMS files after regeneration.
 
 ## Enclosures
 

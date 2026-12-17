@@ -14,6 +14,72 @@ def write(path,header,data):
         w.writerows(data)
 def commands(path):
     return [s for s in path.read_text().splitlines() if s and not s.startswith(('G04','%TF','%TO','%TA','%TD',';'))]
+def continuous_profile(path):
+    """Chain KiCad's single-aperture outline strokes without rounding or flattening arcs."""
+    header, body = path.read_text(encoding="ascii").split("\nD10*\n")
+    if "%FSLAX46Y46*%" not in header or "%MOMM*%" not in header:
+        raise ValueError("Check outline format and units")
+    strokes = []
+    point = None
+    mode = "G01"
+    lines = body.splitlines()
+    if lines.pop() != "M02*":
+        raise ValueError("Incomplete outline")
+    for line in lines:
+        if line == "G75*":
+            continue
+        if line in ("G01*", "G02*", "G03*"):
+            mode = line[:-1]
+            continue
+        match = re.fullmatch(r"X(-?\d+)Y(-?\d+)(?:I(-?\d+)J(-?\d+))?D0([12])\*", line)
+        if not match:
+            raise ValueError(f"Unknown outline instruction {line}")
+        x, y, i, j, op = match.groups()
+        end = int(x), int(y)
+        if op == "1":
+            if point is None or point == end or (mode == "G01") != (i is None):
+                raise ValueError(f"Unexpected outline stroke {line}")
+            center = None if i is None else (point[0]+int(i), point[1]+int(j))
+            strokes.append((point, end, center, mode))
+        point = end
+    degrees = collections.Counter(p for edge in strokes for p in edge[:2])
+    if not strokes or set(degrees.values()) != {2}:
+        raise ValueError("Open or branching outline")
+    start = point = strokes[0][0]
+    out = [header, "D10*", f"X{point[0]}Y{point[1]}D02*"]
+    if any(edge[2] for edge in strokes):
+        out.append("G75*")
+    while strokes:
+        index = next((k for k, edge in enumerate(strokes) if point in edge[:2]), None)
+        if index is None:
+            raise ValueError("Multiple outline loops")
+        a, b, center, mode = strokes.pop(index)
+        if point == b:
+            b = a
+            mode = {"G01":"G01", "G02":"G03", "G03":"G02"}[mode]
+        offset = ""
+        if center:
+            out.append(mode + "*")
+            offset = f"I{center[0]-point[0]}J{center[1]-point[1]}"
+        out.append(f"X{b[0]}Y{b[1]}{offset}D01*")
+        if center:
+            out.append("G01*")
+        point = b
+        if point == start and strokes:
+            raise ValueError("Multiple outline loops")
+    if point != start:
+        raise ValueError("Outline did not close")
+    return ("\r\n".join(out + ["M02*", ""])).encode("ascii")
+
+def has_ink(path):
+    dark = True
+    for line in path.read_text().splitlines():
+        if line in ("%LPD*%", "%LPC*%"):
+            dark = line == "%LPD*%"
+        elif dark and line.endswith(("D01*", "D03*")):
+            return True
+    return False
+
 def export(name,count,tmp):
     rev=name=='RevE'
     remote=name in ('R10','R2')
@@ -27,9 +93,15 @@ def export(name,count,tmp):
         for ext in ['gtl','g1','g2','gbl','gts','gbs','gto','gbo','gm1','drl']:
             f=next(tmp.glob('*-PTH.drl' if ext=='drl' else '*.'+ext))
             if rev:assert commands(f)==commands(folder/'fabrication'/(f.stem+('.drl' if ext=='drl' else '.gbr')))
-            z.writestr(name+('-PTH' if ext=='drl' else '')+'.'+ext,f.read_bytes())
+            if ext in ('gto','gbo') and not has_ink(f):
+                if (name,ext) != ('P40','gbo'):
+                    raise ValueError(f'Unexpected blank legend on {name} {ext}')
+                continue
+            filename = name+('-PTH' if ext=='drl' else '')+'.'+ext if rev else 'LumiGrid-'+f.name
+            data = continuous_profile(f) if not rev and ext=='gm1' else f.read_bytes()
+            z.writestr(filename,data)
         holes=next(tmp.glob('*-NPTH.drl'))
-        if any(s.startswith('X') for s in commands(holes)):z.writestr(name+'-NPTH.drl',holes.read_bytes())
+        if any(s.startswith('X') for s in commands(holes)):z.writestr('LumiGrid-'+holes.name,holes.read_bytes())
     with zipfile.ZipFile(tmp/'pcb.zip') as z:assert not z.testzip()
     archive.write_bytes((tmp/'pcb.zip').read_bytes())
     print(name,archive.name,flush=True)
@@ -75,5 +147,10 @@ def export(name,count,tmp):
     print(name,len(refs),'unique fitted references',flush=True)
 if __name__=='__main__':
     if not __debug__:raise ValueError('Run without -O')
-    for board,count in [('RevE',83),('R10',78),('R2',51),('M1',43),('P40',18)]:
+    boards = dict(RevE=83, R10=78, R2=51, M1=43, P40=18)
+    selected = sys.argv[2:] or boards.keys()
+    if set(selected) - boards.keys():
+        raise ValueError(f'Expected board names from {list(boards)}')
+    for board in selected:
+        count = boards[board]
         with tempfile.TemporaryDirectory() as t: export(board,count,Path(t))
