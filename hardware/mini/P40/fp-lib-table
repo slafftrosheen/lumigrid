@@ -1,0 +1,1 @@
+(fp_lib_table (version 7) (lib (name "P40")(type "KiCad")(uri "${KIPRJMOD}/P40.pretty")(options "")(descr "LumiGrid P40")))

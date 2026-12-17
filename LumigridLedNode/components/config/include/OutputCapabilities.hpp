@@ -6,7 +6,11 @@ namespace lg {
 /// Authoritative hardware output capabilities (single source of truth).
 /// Owned by output hardware specifications, shared with configuration schemas.
 struct OutputCapabilities {
-#ifdef LUMIGRID_REV_E
+#if defined(LUMIGRID_MINI_M1)
+    static constexpr uint8_t kRmtLanes = 1;
+    static constexpr uint8_t kPwmChannels = 1;
+    static constexpr const char* kPwmBackend = "ledc";
+#elif defined(LUMIGRID_REV_E)
     static constexpr uint8_t kRmtLanes = 5;
     static constexpr uint8_t kPwmChannels = 5;
     static constexpr const char* kPwmBackend = "ledc";

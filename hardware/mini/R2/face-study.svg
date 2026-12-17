@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="68mm" height="98mm" viewBox="0 0 680 980">
+<defs>
+<linearGradient id="frame" x2="1" y2="1"><stop stop-color="#656972"/><stop offset=".47" stop-color="#292c31"/><stop offset="1" stop-color="#101117"/></linearGradient>
+<linearGradient id="metal" x2="0.7" y2="1"><stop stop-color="#dadfe1"/><stop offset=".25" stop-color="#2a2d31"/><stop offset=".65" stop-color="#111217"/><stop offset=".96" stop-color="#87898d"/></linearGradient>
+<linearGradient id="rain"><stop stop-color="#f76797"/><stop offset=".35" stop-color="#ffc84b"/><stop offset=".65" stop-color="#5fffcd"/><stop offset="1" stop-color="#557eff"/></linearGradient>
+</defs>
+<rect x="2" y="2" width="676" height="976" rx="72" fill="url(#frame)" stroke="#858994" stroke-width="4"/>
+<rect x="19" y="19" width="642" height="942" rx="55" fill="#22252b" stroke="#15171b" stroke-width="4"/>
+<g font-family="Arial,sans-serif" fill="#f3f5f8" font-weight="bold">
+<path fill="white" d="M92 55h12v12H92z M108 55h12v12h-12z M92 71h12v12H92z M108 71h12v12h-12z"/>
+<text x="132" y="84" font-size="38">LumiGrid</text><text x="586" y="84" font-size="31" text-anchor="end" fill="#c6cbd2">R2</text>
+<rect x="109" y="94" width="462" height="352" rx="24" fill="#131418" stroke="#414651" stroke-width="3"/>
+<rect x="136" y="117" width="408" height="306" rx="4" fill="#06151d"/>
+<g font-size="23"><text x="159" y="164" letter-spacing="2" fill="#9faebb">M1   /   STUDIO</text>
+<rect x="465" y="144" width="48" height="20" rx="4" stroke="#e1fff5" stroke-width="2" fill="none"/><rect x="469" y="148" width="32" height="12" rx="2" fill="#68f7dc"/>
+<text x="156" y="261" font-size="79" fill="#66f7de">A1</text><text x="520" y="261" font-size="79" text-anchor="end">72%</text>
+<rect x="160" y="292" width="360" height="12" rx="6" fill="#223244"/><rect x="160" y="292" width="259" height="12" rx="6" fill="url(#rain)"/>
+<text x="160" y="359" font-size="31" fill="#ffe2a9">Ocean</text><text x="520" y="359" text-anchor="end" fill="#c5d5e0">PIXEL</text></g>
+<g text-anchor="middle" font-size="26">
+<circle cx="340" cy="640" r="127" fill="#080a0c" stroke="#5d636e" stroke-width="2"/>
+<circle cx="340" cy="640" r="111" fill="url(#metal)"/>
+<circle cx="340" cy="640" r="103" fill="#14171c" stroke="#55595d" stroke-width="3" stroke-dasharray="3 5"/>
+<circle cx="340" cy="640" r="94" fill="#2c3037" stroke="#080a0b" stroke-width="2"/>
+<path d="M340 553v32" transform="rotate(42 340 640)" stroke="#74ffe1" stroke-width="8" stroke-linecap="round"/>
+<text x="340" y="496" font-size="20" fill="#b9c3cf" letter-spacing="3">LEVEL  /  FX</text>
+<text x="210" y="556" fill="#aaaeb5">−</text><text x="470" y="556" fill="#aaaeb5">+</text>
+<rect x="63" y="573" width="134" height="134" rx="31" fill="#363a41" stroke="#626773" stroke-width="2"/>
+<path d="M91 635a39 39 0 0 1 78 0" fill="none" stroke="url(#rain)" stroke-width="13" stroke-linecap="round"/>
+<text x="130" y="685" font-size="38">A1</text>
+<rect x="483" y="573" width="134" height="134" rx="31" fill="#363a41" stroke="#626773" stroke-width="2"/>
+<path d="M512 634h14v-33h24v33h24v-33h14" fill="none" stroke="#ffbf64" stroke-width="7" stroke-linejoin="round"/>
+<text x="550" y="685" font-size="38">P1</text>
+<text x="130" y="749" font-size="20" letter-spacing="2">PIXEL</text><text x="550" y="749" font-size="20" letter-spacing="2">PWM</text>
+<text x="340" y="861" font-size="25" letter-spacing="5" fill="#bec6ce">RECLAME FABRIEK</text>
+<path d="M310 920h60" stroke="#aab4bf" stroke-linecap="round" stroke-width="5"/>
+</g></g></svg>

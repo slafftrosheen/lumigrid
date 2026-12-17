@@ -1,0 +1,15 @@
+private/
+firmware/
+*.kicad_prl
+*.lck
+*-backups/
+__pycache__/
+*.blend1
+*-private.zip
+*.xlsx
+*price*
+*cost*
+*quote*
+*RFQ*
+*batch*
+*procurement*

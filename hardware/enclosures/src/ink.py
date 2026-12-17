@@ -7,7 +7,7 @@ W=D/'work'
 def raster(svg,n):
     svg=svg.replace('mm"','"')
     return Image.open(io.BytesIO(resvg_py.svg_to_bytes(svg_string=svg,width=n))).convert('RGBA')
-panel=(D.parent/'remote-concept/R10-panel.svg').read_text(encoding='utf8')
+panel=(D.parent/'remote-r10/R10-panel.svg').read_text(encoding='utf8')
 im=raster(panel,2400)
 clear=ImageDraw.Draw(im)
 clear.rounded_rectangle((19*30,15.4*30,61*30,47.4*30),radius=23,fill=(0,0,0,0))

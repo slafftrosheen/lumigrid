@@ -1,0 +1,5 @@
+* -text whitespace=cr-at-eol
+*.zip binary
+*.stl binary
+*.blend binary
+*.step binary

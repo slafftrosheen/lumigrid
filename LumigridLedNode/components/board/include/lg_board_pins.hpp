@@ -17,10 +17,12 @@ constexpr uint8_t kPcaAddress = 0x55;
 // Addressable outputs: one RMT TX channel per physical line.
 constexpr gpio_num_t kAledPins[] = {
     GPIO_NUM_16,
+#ifndef LUMIGRID_MINI_M1
     GPIO_NUM_4,
     GPIO_NUM_17,
     GPIO_NUM_18,
     GPIO_NUM_19,
+#endif
 #ifndef LUMIGRID_REV_E
     GPIO_NUM_23,
     GPIO_NUM_26,
@@ -30,7 +32,11 @@ constexpr gpio_num_t kAledPins[] = {
 
 constexpr uint8_t kAledCount = sizeof(kAledPins) / sizeof(kAledPins[0]);
 #ifdef LUMIGRID_REV_E
-constexpr gpio_num_t kPwmPins[] = {GPIO_NUM_23, GPIO_NUM_26, GPIO_NUM_27, GPIO_NUM_32, GPIO_NUM_33};
+constexpr gpio_num_t kPwmPins[] = {GPIO_NUM_23
+#ifndef LUMIGRID_MINI_M1
+    , GPIO_NUM_26, GPIO_NUM_27, GPIO_NUM_32, GPIO_NUM_33
+#endif
+};
 constexpr uint8_t kPwmCount = sizeof(kPwmPins) / sizeof(kPwmPins[0]);
 constexpr bool pins_unique() {
     uint64_t used = 0;

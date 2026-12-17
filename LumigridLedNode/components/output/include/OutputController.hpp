@@ -23,7 +23,7 @@ inline const char* output_fault_domain_name(OutputFaultDomain d) {
     switch (d) {
         case OutputFaultDomain::None: return "none";
         case OutputFaultDomain::AddressableRmt: return "addressable_rmt";
-        case OutputFaultDomain::PcaI2c: return board::kPwmCount == 5 ? "ledc" : "pca_i2c";
+        case OutputFaultDomain::PcaI2c: return board::kPwmCount != 8 ? "ledc" : "pca_i2c";
         case OutputFaultDomain::Topology: return "topology";
         case OutputFaultDomain::Safety: return "safety";
         default: return "unknown";

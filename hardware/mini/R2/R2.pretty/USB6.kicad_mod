@@ -1,0 +1,20 @@
+(footprint "USB6"(version 20241229)(generator pcbnew)(layer "F.Cu")(attr through_hole)
+ (property "Reference" "REF**" (at 0 -3 0)(layer "F.SilkS")(hide yes)(effects(font(size 1 1)(thickness .15))))
+ (property "Value" "USB6" (at 0 0 0)(layer "F.Fab")(hide yes)(effects(font(size 1 1)(thickness .15))))
+ (fp_rect(start -4.47 -3.37)(end 4.47 3.7800000000000002)(stroke(width .1)(type default))(fill none)(layer "F.Fab"))
+ (fp_rect(start -5.1 -4.25)(end 5.1 4.25)(stroke(width .05)(type default))(fill none)(layer "F.CrtYd"))
+ (pad "B12" smd rect (at -2.75 -3)(size 0.9 1.2)(layers "F.Cu" "F.Mask" "F.Paste"))
+(pad "B9" smd rect (at -1.52 -3)(size 0.8 1.2)(layers "F.Cu" "F.Mask" "F.Paste"))
+(pad "A5" smd rect (at -0.5 -3)(size 0.7 1.2)(layers "F.Cu" "F.Mask" "F.Paste"))
+(pad "B5" smd rect (at 0.5 -3)(size 0.7 1.2)(layers "F.Cu" "F.Mask" "F.Paste"))
+(pad "A9" smd rect (at 1.52 -3)(size 0.8 1.2)(layers "F.Cu" "F.Mask" "F.Paste"))
+(pad "A12" smd rect (at 2.75 -3)(size 0.9 1.2)(layers "F.Cu" "F.Mask" "F.Paste"))
+(pad "SH" thru_hole oval (at -4.32 -2.52)(size 1 1.7)(drill oval .5 1.2)(layers "*.Cu" "*.Mask"))
+(pad "SH" thru_hole oval (at -4.32 1.18)(size 1 1.7)(drill oval .5 1.2)(layers "*.Cu" "*.Mask"))
+(pad "SH" thru_hole oval (at 4.32 -2.52)(size 1 1.7)(drill oval .5 1.2)(layers "*.Cu" "*.Mask"))
+(pad "SH" thru_hole oval (at 4.32 1.18)(size 1 1.7)(drill oval .5 1.2)(layers "*.Cu" "*.Mask"))
+
+
+
+
+(model "${KIPRJMOD}/R2.3dshapes/USB6.wrl" (offset (xyz 0 0 0)) (scale (xyz 1 1 1))(rotate(xyz 0 0 0))))

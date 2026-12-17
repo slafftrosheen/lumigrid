@@ -1,0 +1,5 @@
+.pio/
+sdkconfig.mini-r2*
+src/local.h
+build/
+managed_components/

@@ -49,7 +49,7 @@ The photo has no scale. Both designs assume a Ø6.28 barrel in a provisional Ø6
 
 ### R10 assembly
 
-[Front](cad/R10-front.step) · [Rear](cad/R10-rear.step) · [Key stem](cad/R10-stem.step) · [Fit model](cad/R-fit.step) · [Original artwork](../remote-concept/R10-panel.svg)
+[Front](cad/R10-front.step) · [Rear](cad/R10-rear.step) · [Key stem](cad/R10-stem.step) · [Fit model](cad/R-fit.step) · [Original artwork](../remote-r10/R10-panel.svg)
 
 1. Fit a protected pack with compatible NTC and insulated retention to the base. Reserved volume is 56 × 44 × 9 at X0 Y−32. The 9 mm allowance must include maximum swollen thickness. Nominal spacing to PCB underside is 0.8, to the base floor 1.0. Select a smaller cell if adhesive, harness, insulation, solder tails or swelling need more room. Check the actual J3 mated plug, lead exit and battery safety with the pack supplier. No screw or sharp lead may load the pouch.
 2. Connect J3, seat the board on all six supports, mate the antenna cable, and place the bulkhead at the split. The USB-C socket has a split 15.4 × 8 nominal access opening. Try a real cable overmould and verify seating. Verify no antenna torque transfers into the radio connector.

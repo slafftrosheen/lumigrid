@@ -1,6 +1,8 @@
 # LED node hardware contract
 
-Both profiles target an ESP32 with 8 MB flash. Check the PCB revision before programming.
+**Mini M1** uses the dedicated `mini-m1` build. A1 is GPIO16, P1 is GPIO23 and GPIO25 HIGH inhibits PWM. See the [M1 bench guide](https://github.com/slafftrosheen/lumigrid/blob/main/LumigridLedNode/MINI_M1.md) and [R2 remote](https://github.com/slafftrosheen/lumigrid/tree/main/R2Remote). Use only matching firmware.
+
+Controller profiles target an ESP32 with 8 MB flash. Check the PCB revision before programming.
 
 ## Compact Rev E
 

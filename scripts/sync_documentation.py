@@ -56,28 +56,31 @@ def capacity_facts():
         'cuesPerList': ('SignageTypes.hpp', 'kMaxCuesPerList'),
         'effects': ('SignageTypes.hpp', 'kSignageEffectCount'),
     }
-    # Keep the landing page on the default factory profile. Both profiles
-    # define the same symbols, so a first-match search would report Rev E.
-    profiles = re.search(r'#ifdef LUMIGRID_REV_E\s+(.*?)#else\s+(.*?)#endif',
+    # Keep legacy limits as the default. Read each board's branch separately.
+    profiles = re.search(r'#if defined\(LUMIGRID_MINI_M1\)\s+(.*?)#elif defined\(LUMIGRID_REV_E\)\s+(.*?)#else\s+(.*?)#endif',
                          read(directory / 'OutputCapabilities.hpp'), re.S)
     if not profiles:
-        raise ValueError('Cannot distinguish Rev E and factory output limits')
-    values, sources, rev_e = {}, {}, {}
+        raise ValueError('Cannot distinguish M1, Rev E and factory output limits')
+    values, sources, rev_e, mini = {}, {}, {}, {}
     for key, (file, symbol) in specs.items():
         pattern = r'\b' + symbol + r'\s*=\s*(\d+)\s*;'
         if file == 'OutputCapabilities.hpp':
-            rev_match = re.search(pattern, profiles[1])
+            mini_match = re.search(pattern, profiles[1])
+            if not mini_match:
+                raise ValueError(f'Cannot extract M1 {symbol}')
+            mini[key] = int(mini_match[1])
+            rev_match = re.search(pattern, profiles[2])
             if not rev_match:
                 raise ValueError(f'Cannot extract Rev E {symbol}')
             rev_e[key] = int(rev_match[1])
-            match = re.search(pattern, profiles[2])
+            match = re.search(pattern, profiles[3])
         else:
             match = re.search(pattern, read(directory / file))
         if not match:
             raise ValueError(f'Cannot extract {symbol}; do not publish stale limits')
         values[key] = int(match[1])
         sources[key] = f'LumigridLedNode/components/config/include/{file}#{symbol}'
-    return {'limits': values, 'sources': sources, 'revEOutputs': rev_e}
+    return {'limits': values, 'sources': sources, 'revEOutputs': rev_e, 'miniM1Outputs': mini}
 
 
 API_INTRO = '''# HTTP API reference

@@ -1,0 +1,2271 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<export version="E">
+  <design>
+    <source>M1.kicad_sch</source>
+    <date>2026-12-17T11:12:37</date>
+    <tool>Eeschema 10.0.8</tool>
+    <textvar name="PCB_NAME">LumiGrid M1</textvar>
+    <textvar name="PCB_VERSION">A0</textvar>
+    <sheet number="1" name="/" tstamps="/">
+      <title_block>
+        <title>LumiGrid M1    |    Mini engineering sample</title>
+        <company>Reclame Fabriek</company>
+        <rev>A</rev>
+        <date>2026-12-17</date>
+        <source>M1.kicad_sch</source>
+        <comment number="1" value=""/>
+        <comment number="2" value=""/>
+        <comment number="3" value=""/>
+        <comment number="4" value=""/>
+        <comment number="5" value=""/>
+        <comment number="6" value=""/>
+        <comment number="7" value=""/>
+        <comment number="8" value=""/>
+        <comment number="9" value=""/>
+      </title_block>
+    </sheet>
+  </design>
+  <components>
+    <comp ref="C1">
+      <value>22uF 10V X5R</value>
+      <footprint>M1:C_0805_2012Metric</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C29277.html</datasheet>
+      <fields>
+        <field name="LCSC">C29277</field>
+        <field name="MPN">CL21A226MPQNNNE</field>
+        <field name="Footprint">M1:C_0805_2012Metric</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C29277.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="C1_part" description=""/>
+      <property name="LCSC" value="C29277"/>
+      <property name="MPN" value="CL21A226MPQNNNE"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>503f057f-b710-5ffe-b69f-4d9376fdb113</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="C2">
+      <value>100nF 50V X7R</value>
+      <footprint>M1:C_0603_1608Metric</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C30926.html</datasheet>
+      <fields>
+        <field name="LCSC">C30926</field>
+        <field name="MPN">0603B104K500NT</field>
+        <field name="Footprint">M1:C_0603_1608Metric</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C30926.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="C2_part" description=""/>
+      <property name="LCSC" value="C30926"/>
+      <property name="MPN" value="0603B104K500NT"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>1acfdacc-a7f4-5d57-8f5a-f30d2b2ec7a4</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="C4">
+      <value>1uF 50V X5R</value>
+      <footprint>M1:C_0603_1608Metric</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C15849.html</datasheet>
+      <fields>
+        <field name="LCSC">C15849</field>
+        <field name="MPN">CL10A105KB8NNNC</field>
+        <field name="Footprint">M1:C_0603_1608Metric</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C15849.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="C4_part" description=""/>
+      <property name="LCSC" value="C15849"/>
+      <property name="MPN" value="CL10A105KB8NNNC"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>17649607-ac38-5e58-a898-65404a198337</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="C5">
+      <value>100nF 50V X7R</value>
+      <footprint>M1:C_0603_1608Metric</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C30926.html</datasheet>
+      <fields>
+        <field name="LCSC">C30926</field>
+        <field name="MPN">0603B104K500NT</field>
+        <field name="Footprint">M1:C_0603_1608Metric</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C30926.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="C5_part" description=""/>
+      <property name="LCSC" value="C30926"/>
+      <property name="MPN" value="0603B104K500NT"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>845659d7-3f90-5536-bd16-f017c1ee0147</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="C6">
+      <value>1uF 50V X5R</value>
+      <footprint>M1:C_0603_1608Metric</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C15849.html</datasheet>
+      <fields>
+        <field name="LCSC">C15849</field>
+        <field name="MPN">CL10A105KB8NNNC</field>
+        <field name="Footprint">M1:C_0603_1608Metric</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C15849.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="C6_part" description=""/>
+      <property name="LCSC" value="C15849"/>
+      <property name="MPN" value="CL10A105KB8NNNC"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>67d0dc3d-5255-5991-b472-502b97683697</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="C70">
+      <value>100nF 50V X7R</value>
+      <footprint>M1:C_0603_1608Metric</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C30926.html</datasheet>
+      <fields>
+        <field name="LCSC">C30926</field>
+        <field name="MPN">0603B104K500NT</field>
+        <field name="Footprint">M1:C_0603_1608Metric</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C30926.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="C70_part" description=""/>
+      <property name="LCSC" value="C30926"/>
+      <property name="MPN" value="0603B104K500NT"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>77f75692-1e39-5989-940e-68c0ab10e38f</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="C80">
+      <value>2.2uF 100V X7R</value>
+      <footprint>M1:C_1210_3225Metric</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C153036.html</datasheet>
+      <fields>
+        <field name="LCSC">C153036</field>
+        <field name="MPN">FS32X225K101EGG</field>
+        <field name="Footprint">M1:C_1210_3225Metric</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C153036.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="C80_part" description=""/>
+      <property name="LCSC" value="C153036"/>
+      <property name="MPN" value="FS32X225K101EGG"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>5d8ddf31-c668-56e3-885d-28c6d49304a9</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="C81">
+      <value>2.2uF 100V X7R</value>
+      <footprint>M1:C_1210_3225Metric</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C153036.html</datasheet>
+      <fields>
+        <field name="LCSC">C153036</field>
+        <field name="MPN">FS32X225K101EGG</field>
+        <field name="Footprint">M1:C_1210_3225Metric</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C153036.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="C81_part" description=""/>
+      <property name="LCSC" value="C153036"/>
+      <property name="MPN" value="FS32X225K101EGG"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>75cdbefd-3d96-5f76-b564-2cdb2469621f</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="C82">
+      <value>100nF 100V X7R</value>
+      <footprint>M1:C_0603_1608Metric</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C77058.html</datasheet>
+      <fields>
+        <field name="LCSC">C77058</field>
+        <field name="MPN">GRM188R72A104KA35D</field>
+        <field name="Footprint">M1:C_0603_1608Metric</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C77058.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="C82_part" description=""/>
+      <property name="LCSC" value="C77058"/>
+      <property name="MPN" value="GRM188R72A104KA35D"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>9db51860-e477-532c-a971-8cafa1bd5335</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="C83">
+      <value>100nF 50V X7R</value>
+      <footprint>M1:C_0603_1608Metric</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C30926.html</datasheet>
+      <fields>
+        <field name="LCSC">C30926</field>
+        <field name="MPN">0603B104K500NT</field>
+        <field name="Footprint">M1:C_0603_1608Metric</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C30926.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="C83_part" description=""/>
+      <property name="LCSC" value="C30926"/>
+      <property name="MPN" value="0603B104K500NT"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>07d66b25-f054-5b34-bcbc-2315f3fcaf9e</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="C84">
+      <value>22uF 16V X7R</value>
+      <footprint>M1:C_1206_3216Metric</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C5252682.html</datasheet>
+      <fields>
+        <field name="LCSC">C5252682</field>
+        <field name="MPN">CS3216X7R226K160NRI</field>
+        <field name="Footprint">M1:C_1206_3216Metric</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C5252682.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="C84_part" description=""/>
+      <property name="LCSC" value="C5252682"/>
+      <property name="MPN" value="CS3216X7R226K160NRI"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>3fd5dbf1-460b-538c-9a9b-be904b764600</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="C85">
+      <value>22uF 16V X7R</value>
+      <footprint>M1:C_1206_3216Metric</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C5252682.html</datasheet>
+      <fields>
+        <field name="LCSC">C5252682</field>
+        <field name="MPN">CS3216X7R226K160NRI</field>
+        <field name="Footprint">M1:C_1206_3216Metric</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C5252682.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="C85_part" description=""/>
+      <property name="LCSC" value="C5252682"/>
+      <property name="MPN" value="CS3216X7R226K160NRI"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>15aadbfa-9ffc-564d-9f81-395841092811</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="C86">
+      <value>10uF 10V X7R</value>
+      <footprint>M1:C_0805_2012Metric</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C32635.html</datasheet>
+      <fields>
+        <field name="LCSC">C32635</field>
+        <field name="MPN">CL21B106KPQNNNE</field>
+        <field name="Footprint">M1:C_0805_2012Metric</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C32635.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="C86_part" description=""/>
+      <property name="LCSC" value="C32635"/>
+      <property name="MPN" value="CL21B106KPQNNNE"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>edf5e7db-c5f5-58f5-9704-e3c6904c08c3</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="C87">
+      <value>22uF 16V X7R</value>
+      <footprint>M1:C_1206_3216Metric</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C5252682.html</datasheet>
+      <fields>
+        <field name="LCSC">C5252682</field>
+        <field name="MPN">CS3216X7R226K160NRI</field>
+        <field name="Footprint">M1:C_1206_3216Metric</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C5252682.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="C87_part" description=""/>
+      <property name="LCSC" value="C5252682"/>
+      <property name="MPN" value="CS3216X7R226K160NRI"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>7099e5e5-1360-50b0-9028-b5cc99b1bae3</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="C88">
+      <value>22uF 16V X7R</value>
+      <footprint>M1:C_1206_3216Metric</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C5252682.html</datasheet>
+      <fields>
+        <field name="LCSC">C5252682</field>
+        <field name="MPN">CS3216X7R226K160NRI</field>
+        <field name="Footprint">M1:C_1206_3216Metric</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C5252682.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="C88_part" description=""/>
+      <property name="LCSC" value="C5252682"/>
+      <property name="MPN" value="CS3216X7R226K160NRI"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>f5f1d404-1a98-5b39-9b22-bdaa5d5d10dd</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="D1">
+      <value>SMBJ28CA</value>
+      <footprint>M1:D_SMB</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C78417.html</datasheet>
+      <fields>
+        <field name="LCSC">C78417</field>
+        <field name="MPN">SMBJ28CA</field>
+        <field name="Footprint">M1:D_SMB</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C78417.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="D1_part" description=""/>
+      <property name="LCSC" value="C78417"/>
+      <property name="MPN" value="SMBJ28CA"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>0eb2f915-7fc9-51e3-9a84-989cd35aa773</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="D2">
+      <value>BZT52H-C12,115</value>
+      <footprint>M1:D_SOD-123F</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C282531.html</datasheet>
+      <fields>
+        <field name="LCSC">C282531</field>
+        <field name="MPN">BZT52H-C12,115</field>
+        <field name="Footprint">M1:D_SOD-123F</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C282531.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="D2_part" description=""/>
+      <property name="LCSC" value="C282531"/>
+      <property name="MPN" value="BZT52H-C12,115"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>a69faa0e-3486-562e-88c9-63043c5aa260</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="F1">
+      <value>045101.5MRL</value>
+      <footprint>M1:Littelfuse_451_Recommended</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C185113.html</datasheet>
+      <fields>
+        <field name="LCSC">C185113</field>
+        <field name="MPN">045101.5MRL</field>
+        <field name="Footprint">M1:Littelfuse_451_Recommended</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C185113.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="F1_part" description=""/>
+      <property name="LCSC" value="C185113"/>
+      <property name="MPN" value="045101.5MRL"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>9fe78876-8570-516a-bb61-f49f0664e41a</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="J1">
+      <value>DB125-3.5-2P-GN-S</value>
+      <footprint>M1:DB125_2P_3.5mm</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C466970.html</datasheet>
+      <fields>
+        <field name="LCSC">C466970</field>
+        <field name="MPN">DB125-3.5-2P-GN-S</field>
+        <field name="Footprint">M1:DB125_2P_3.5mm</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C466970.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="J1_part" description=""/>
+      <property name="LCSC" value="C466970"/>
+      <property name="MPN" value="DB125-3.5-2P-GN-S"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>5eebe1f2-d0ce-5ad7-a1a8-6f256d8e0108</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="J5">
+      <value>UART DNP</value>
+      <footprint>M1:PinHeader_1x04_P2.54mm_Vertical</footprint>
+      <fields>
+        <field name="LCSC"/>
+        <field name="MPN">UART DNP</field>
+        <field name="Footprint">M1:PinHeader_1x04_P2.54mm_Vertical</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="J5_part" description=""/>
+      <property name="LCSC" value=""/>
+      <property name="MPN" value="UART DNP"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <property name="exclude_from_bom"/>
+      <property name="dnp"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>b0db841b-6c50-59eb-952b-4e13aedf2d0e</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+            <pin num="4"/>
+            <pin num="3"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="J7">
+      <value>5V / EN / PWM / GND</value>
+      <footprint>M1:Wire_4</footprint>
+      <fields>
+        <field name="LCSC"/>
+        <field name="MPN">5V / EN / PWM / GND</field>
+        <field name="Footprint">M1:Wire_4</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="J7_part" description=""/>
+      <property name="LCSC" value=""/>
+      <property name="MPN" value="5V / EN / PWM / GND"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>e856ad86-b907-5625-a28d-a05b0859783c</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+            <pin num="4"/>
+            <pin num="3"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="L1">
+      <value>22uH</value>
+      <footprint>M1:NR5040S</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C28642364.html</datasheet>
+      <fields>
+        <field name="LCSC">C28642364</field>
+        <field name="MPN">NR5040S220MT</field>
+        <field name="Footprint">M1:NR5040S</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C28642364.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="L1_part" description=""/>
+      <property name="LCSC" value="C28642364"/>
+      <property name="MPN" value="NR5040S220MT"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>cfb5224f-7354-584a-aa5c-e1b7584ddc83</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="L2">
+      <value>1uH</value>
+      <footprint>M1:WIP252012P_1uH</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C315711.html</datasheet>
+      <fields>
+        <field name="LCSC">C315711</field>
+        <field name="MPN">WIP252012P-1R0ML</field>
+        <field name="Footprint">M1:WIP252012P_1uH</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C315711.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="L2_part" description=""/>
+      <property name="LCSC" value="C315711"/>
+      <property name="MPN" value="WIP252012P-1R0ML"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>131b2c3f-06f2-566b-beb5-4e8a9cd73a05</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="Q9">
+      <value>TPMV100EPAR</value>
+      <footprint>M1:SOT-23_TPMV</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C52817270.html</datasheet>
+      <fields>
+        <field name="LCSC">C52817270</field>
+        <field name="MPN">TPMV100EPAR</field>
+        <field name="Footprint">M1:SOT-23_TPMV</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C52817270.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="Q9_part" description=""/>
+      <property name="LCSC" value="C52817270"/>
+      <property name="MPN" value="TPMV100EPAR"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>57602ac6-6463-535e-bd4e-5a06f8d5f745</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+            <pin num="3"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="Q10">
+      <value>AO3400A</value>
+      <footprint>M1:SOT-23</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C20917.html</datasheet>
+      <fields>
+        <field name="LCSC">C20917</field>
+        <field name="MPN">AO3400A</field>
+        <field name="Footprint">M1:SOT-23</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C20917.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="Q10_part" description=""/>
+      <property name="LCSC" value="C20917"/>
+      <property name="MPN" value="AO3400A"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>6ab811bf-3c0c-5af8-95cd-e0b7bd8482b2</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+            <pin num="3"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="R12">
+      <value>10k 75V 100mW</value>
+      <footprint>M1:R_0603_1608Metric</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C25804.html</datasheet>
+      <fields>
+        <field name="LCSC">C25804</field>
+        <field name="MPN">0603WAF1002T5E</field>
+        <field name="Footprint">M1:R_0603_1608Metric</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C25804.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="R12_part" description=""/>
+      <property name="LCSC" value="C25804"/>
+      <property name="MPN" value="0603WAF1002T5E"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>022eea93-c372-5ff0-98fe-e32627e0bef9</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="R13">
+      <value>10k 75V 100mW</value>
+      <footprint>M1:R_0603_1608Metric</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C25804.html</datasheet>
+      <fields>
+        <field name="LCSC">C25804</field>
+        <field name="MPN">0603WAF1002T5E</field>
+        <field name="Footprint">M1:R_0603_1608Metric</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C25804.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="R13_part" description=""/>
+      <property name="LCSC" value="C25804"/>
+      <property name="MPN" value="0603WAF1002T5E"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>a2947113-4835-576e-b86f-e0a29b64a534</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="R14">
+      <value>10k 75V 100mW</value>
+      <footprint>M1:R_0603_1608Metric</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C25804.html</datasheet>
+      <fields>
+        <field name="LCSC">C25804</field>
+        <field name="MPN">0603WAF1002T5E</field>
+        <field name="Footprint">M1:R_0603_1608Metric</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C25804.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="R14_part" description=""/>
+      <property name="LCSC" value="C25804"/>
+      <property name="MPN" value="0603WAF1002T5E"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>b43ba5dc-229b-5882-b59f-7b97a8e0e519</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="R20">
+      <value>10k 75V 100mW</value>
+      <footprint>M1:R_0603_1608Metric</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C25804.html</datasheet>
+      <fields>
+        <field name="LCSC">C25804</field>
+        <field name="MPN">0603WAF1002T5E</field>
+        <field name="Footprint">M1:R_0603_1608Metric</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C25804.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="R20_part" description=""/>
+      <property name="LCSC" value="C25804"/>
+      <property name="MPN" value="0603WAF1002T5E"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>3911d2c1-5de9-5f25-8b0b-8551e87b81ad</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="R30">
+      <value>100 75V 100mW</value>
+      <footprint>M1:R_0603_1608Metric</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C22775.html</datasheet>
+      <fields>
+        <field name="LCSC">C22775</field>
+        <field name="MPN">0603WAF1000T5E</field>
+        <field name="Footprint">M1:R_0603_1608Metric</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C22775.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="R30_part" description=""/>
+      <property name="LCSC" value="C22775"/>
+      <property name="MPN" value="0603WAF1000T5E"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>8f33b141-1641-534e-8891-e8efe808731e</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="R70">
+      <value>10k 75V 100mW</value>
+      <footprint>M1:R_0603_1608Metric</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C25804.html</datasheet>
+      <fields>
+        <field name="LCSC">C25804</field>
+        <field name="MPN">0603WAF1002T5E</field>
+        <field name="Footprint">M1:R_0603_1608Metric</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C25804.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="R70_part" description=""/>
+      <property name="LCSC" value="C25804"/>
+      <property name="MPN" value="0603WAF1002T5E"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>a9e87439-2a2d-542d-8ee6-3dae6b395440</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="R80">
+      <value>22k 75V 100mW</value>
+      <footprint>M1:R_0603_1608Metric</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C31850.html</datasheet>
+      <fields>
+        <field name="LCSC">C31850</field>
+        <field name="MPN">0603WAF2202T5E</field>
+        <field name="Footprint">M1:R_0603_1608Metric</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C31850.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="R80_part" description=""/>
+      <property name="LCSC" value="C31850"/>
+      <property name="MPN" value="0603WAF2202T5E"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>372845f5-a643-516e-bbda-773d6f0ec1f3</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="R81">
+      <value>69.8k 75V 100mW</value>
+      <footprint>M1:R_0603_1608Metric</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C861526.html</datasheet>
+      <fields>
+        <field name="LCSC">C861526</field>
+        <field name="MPN">RT0603BRD0769K8L</field>
+        <field name="Footprint">M1:R_0603_1608Metric</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C861526.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="R81_part" description=""/>
+      <property name="LCSC" value="C861526"/>
+      <property name="MPN" value="RT0603BRD0769K8L"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>f490cf09-b34c-5297-ae9b-956fa0928b76</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="R82">
+      <value>22.1k 75V 100mW</value>
+      <footprint>M1:R_0603_1608Metric</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C723484.html</datasheet>
+      <fields>
+        <field name="LCSC">C723484</field>
+        <field name="MPN">RT0603BRD0722K1L</field>
+        <field name="Footprint">M1:R_0603_1608Metric</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C723484.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="R82_part" description=""/>
+      <property name="LCSC" value="C723484"/>
+      <property name="MPN" value="RT0603BRD0722K1L"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>b91c6a17-c8ac-5eab-ae1f-8618f66d1ff5</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="R83">
+      <value>75k 0.1% 25ppm</value>
+      <footprint>M1:R_0603_1608Metric</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C723587.html</datasheet>
+      <fields>
+        <field name="LCSC">C723587</field>
+        <field name="MPN">RT0603BRD0775KL</field>
+        <field name="Footprint">M1:R_0603_1608Metric</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C723587.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="R83_part" description=""/>
+      <property name="LCSC" value="C723587"/>
+      <property name="MPN" value="RT0603BRD0775KL"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>f804e81b-55c1-520a-b727-dc1569b6b9c2</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="R84">
+      <value>10k 75V 100mW</value>
+      <footprint>M1:R_0603_1608Metric</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C95204.html</datasheet>
+      <fields>
+        <field name="LCSC">C95204</field>
+        <field name="MPN">RT0603BRD0710KL</field>
+        <field name="Footprint">M1:R_0603_1608Metric</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C95204.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="R84_part" description=""/>
+      <property name="LCSC" value="C95204"/>
+      <property name="MPN" value="RT0603BRD0710KL"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>6d37f9b4-19ea-5a75-a6a4-e1e1f65a421d</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="R85">
+      <value>47k 75V 100mW</value>
+      <footprint>M1:R_0603_1608Metric</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C25819.html</datasheet>
+      <fields>
+        <field name="LCSC">C25819</field>
+        <field name="MPN">0603WAF4702T5E</field>
+        <field name="Footprint">M1:R_0603_1608Metric</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C25819.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="R85_part" description=""/>
+      <property name="LCSC" value="C25819"/>
+      <property name="MPN" value="0603WAF4702T5E"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>e83f2448-62f8-56ad-bd09-d75856d06cd3</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="SW1">
+      <value>HX TS253015A2P 160gf</value>
+      <footprint>M1:TS253015A2P</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C25168826.html</datasheet>
+      <fields>
+        <field name="LCSC">C25168826</field>
+        <field name="MPN">HX TS253015A2P 160gf</field>
+        <field name="Footprint">M1:TS253015A2P</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C25168826.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="SW1_part" description=""/>
+      <property name="LCSC" value="C25168826"/>
+      <property name="MPN" value="HX TS253015A2P 160gf"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>b07f77b3-65fd-52d1-98a6-19a7d45ac5bd</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="SW2">
+      <value>HX TS253015A2P 160gf</value>
+      <footprint>M1:TS253015A2P</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C25168826.html</datasheet>
+      <fields>
+        <field name="LCSC">C25168826</field>
+        <field name="MPN">HX TS253015A2P 160gf</field>
+        <field name="Footprint">M1:TS253015A2P</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C25168826.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="SW2_part" description=""/>
+      <property name="LCSC" value="C25168826"/>
+      <property name="MPN" value="HX TS253015A2P 160gf"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>f9bd54d8-b93b-514f-8514-99a36474e76e</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="U1">
+      <value>ESP32-WROOM-32UE-N8</value>
+      <footprint>M1:ESP32-WROOM-32UE</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C701345.html</datasheet>
+      <fields>
+        <field name="LCSC">C701345</field>
+        <field name="MPN">ESP32-WROOM-32UE-N8</field>
+        <field name="Footprint">M1:ESP32-WROOM-32UE</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C701345.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="U1_part" description=""/>
+      <property name="LCSC" value="C701345"/>
+      <property name="MPN" value="ESP32-WROOM-32UE-N8"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>9c89a87d-dc29-5fd9-869b-db07967e2567</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+            <pin num="3"/>
+            <pin num="4"/>
+            <pin num="5"/>
+            <pin num="6"/>
+            <pin num="7"/>
+            <pin num="8"/>
+            <pin num="9"/>
+            <pin num="10"/>
+            <pin num="11"/>
+            <pin num="12"/>
+            <pin num="13"/>
+            <pin num="14"/>
+            <pin num="15"/>
+            <pin num="16"/>
+            <pin num="17"/>
+            <pin num="18"/>
+            <pin num="19"/>
+            <pin num="20"/>
+            <pin num="39"/>
+            <pin num="38"/>
+            <pin num="37"/>
+            <pin num="36"/>
+            <pin num="35"/>
+            <pin num="34"/>
+            <pin num="33"/>
+            <pin num="32"/>
+            <pin num="31"/>
+            <pin num="30"/>
+            <pin num="29"/>
+            <pin num="28"/>
+            <pin num="27"/>
+            <pin num="26"/>
+            <pin num="25"/>
+            <pin num="24"/>
+            <pin num="23"/>
+            <pin num="22"/>
+            <pin num="21"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="U6">
+      <value>74AHCT245PW</value>
+      <footprint>M1:TSSOP-20_4.4x6.5mm_P0.65mm</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C54815895.html</datasheet>
+      <fields>
+        <field name="LCSC">C54815895</field>
+        <field name="MPN">74AHCT245PW</field>
+        <field name="Footprint">M1:TSSOP-20_4.4x6.5mm_P0.65mm</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C54815895.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="U6_part" description=""/>
+      <property name="LCSC" value="C54815895"/>
+      <property name="MPN" value="74AHCT245PW"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>e16ca5a0-6122-5a1b-a523-5526910090c3</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+            <pin num="3"/>
+            <pin num="4"/>
+            <pin num="5"/>
+            <pin num="6"/>
+            <pin num="7"/>
+            <pin num="8"/>
+            <pin num="9"/>
+            <pin num="10"/>
+            <pin num="20"/>
+            <pin num="19"/>
+            <pin num="18"/>
+            <pin num="17"/>
+            <pin num="16"/>
+            <pin num="15"/>
+            <pin num="14"/>
+            <pin num="13"/>
+            <pin num="12"/>
+            <pin num="11"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="U8">
+      <value>LMR51610XDBVR</value>
+      <footprint>M1:TI_DBV0006A_Recommended</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C20539658.html</datasheet>
+      <fields>
+        <field name="LCSC">C20539658</field>
+        <field name="MPN">LMR51610XDBVR</field>
+        <field name="Footprint">M1:TI_DBV0006A_Recommended</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C20539658.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="U8_part" description=""/>
+      <property name="LCSC" value="C20539658"/>
+      <property name="MPN" value="LMR51610XDBVR"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>8e33113e-6710-5892-aa08-a76d6e42ed6e</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+            <pin num="3"/>
+            <pin num="6"/>
+            <pin num="5"/>
+            <pin num="4"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="U9">
+      <value>TPS61023DRLR</value>
+      <footprint>M1:DRL0006_SOT563</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C919459.html</datasheet>
+      <fields>
+        <field name="LCSC">C919459</field>
+        <field name="MPN">TPS61023DRLR</field>
+        <field name="Footprint">M1:DRL0006_SOT563</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C919459.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="U9_part" description=""/>
+      <property name="LCSC" value="C919459"/>
+      <property name="MPN" value="TPS61023DRLR"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>7ff259ad-3deb-5c1f-be50-b12699766ba5</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+            <pin num="3"/>
+            <pin num="6"/>
+            <pin num="5"/>
+            <pin num="4"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="U20">
+      <value>TPD4E1U06DCKR</value>
+      <footprint>M1:TI_DCK0006A_Recommended</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C2987062.html</datasheet>
+      <fields>
+        <field name="LCSC">C2987062</field>
+        <field name="MPN">TPD4E1U06DCKR</field>
+        <field name="Footprint">M1:TI_DCK0006A_Recommended</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C2987062.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="U20_part" description=""/>
+      <property name="LCSC" value="C2987062"/>
+      <property name="MPN" value="TPD4E1U06DCKR"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>8306ae33-68d6-5012-bdb4-50bc1b81ac3f</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+            <pin num="3"/>
+            <pin num="6"/>
+            <pin num="5"/>
+            <pin num="4"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+    <comp ref="U22">
+      <value>TPTLV803EA46DCKR</value>
+      <footprint>M1:SOT-323_SC70-3</footprint>
+      <datasheet>https://www.lcsc.com/product-detail/C52146025.html</datasheet>
+      <fields>
+        <field name="LCSC">C52146025</field>
+        <field name="MPN">TPTLV803EA46DCKR</field>
+        <field name="Footprint">M1:SOT-323_SC70-3</field>
+        <field name="Datasheet">https://www.lcsc.com/product-detail/C52146025.html</field>
+        <field name="Description"/>
+      </fields>
+      <libsource lib="M1" part="U22_part" description=""/>
+      <property name="LCSC" value="C52146025"/>
+      <property name="MPN" value="TPTLV803EA46DCKR"/>
+      <property name="Sheetname" value="M1"/>
+      <property name="Sheetfile" value="M1.kicad_sch"/>
+      <sheetpath names="/" tstamps="/"/>
+      <tstamps>dacf98b4-ad23-5d2a-bd7d-27d127c49d7f</tstamps>
+      <units>
+        <unit name="A">
+          <pins>
+            <pin num="1"/>
+            <pin num="2"/>
+            <pin num="3"/>
+          </pins>
+        </unit>
+      </units>
+    </comp>
+  </components>
+  <libparts>
+    <libpart lib="M1" part="C1_part">
+      <fields>
+        <field name="Reference">C</field>
+        <field name="Value">C1_part</field>
+        <field name="Footprint">M1:C_0805_2012Metric</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="C2_part">
+      <fields>
+        <field name="Reference">C</field>
+        <field name="Value">C2_part</field>
+        <field name="Footprint">M1:C_0603_1608Metric</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="C4_part">
+      <fields>
+        <field name="Reference">C</field>
+        <field name="Value">C4_part</field>
+        <field name="Footprint">M1:C_0603_1608Metric</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="C5_part">
+      <fields>
+        <field name="Reference">C</field>
+        <field name="Value">C5_part</field>
+        <field name="Footprint">M1:C_0603_1608Metric</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="C6_part">
+      <fields>
+        <field name="Reference">C</field>
+        <field name="Value">C6_part</field>
+        <field name="Footprint">M1:C_0603_1608Metric</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="C70_part">
+      <fields>
+        <field name="Reference">C</field>
+        <field name="Value">C70_part</field>
+        <field name="Footprint">M1:C_0603_1608Metric</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="C80_part">
+      <fields>
+        <field name="Reference">C</field>
+        <field name="Value">C80_part</field>
+        <field name="Footprint">M1:C_1210_3225Metric</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="C81_part">
+      <fields>
+        <field name="Reference">C</field>
+        <field name="Value">C81_part</field>
+        <field name="Footprint">M1:C_1210_3225Metric</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="C82_part">
+      <fields>
+        <field name="Reference">C</field>
+        <field name="Value">C82_part</field>
+        <field name="Footprint">M1:C_0603_1608Metric</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="C83_part">
+      <fields>
+        <field name="Reference">C</field>
+        <field name="Value">C83_part</field>
+        <field name="Footprint">M1:C_0603_1608Metric</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="C84_part">
+      <fields>
+        <field name="Reference">C</field>
+        <field name="Value">C84_part</field>
+        <field name="Footprint">M1:C_1206_3216Metric</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="C85_part">
+      <fields>
+        <field name="Reference">C</field>
+        <field name="Value">C85_part</field>
+        <field name="Footprint">M1:C_1206_3216Metric</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="C86_part">
+      <fields>
+        <field name="Reference">C</field>
+        <field name="Value">C86_part</field>
+        <field name="Footprint">M1:C_0805_2012Metric</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="C87_part">
+      <fields>
+        <field name="Reference">C</field>
+        <field name="Value">C87_part</field>
+        <field name="Footprint">M1:C_1206_3216Metric</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="C88_part">
+      <fields>
+        <field name="Reference">C</field>
+        <field name="Value">C88_part</field>
+        <field name="Footprint">M1:C_1206_3216Metric</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="D1_part">
+      <fields>
+        <field name="Reference">D</field>
+        <field name="Value">D1_part</field>
+        <field name="Footprint">M1:D_SMB</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="D2_part">
+      <fields>
+        <field name="Reference">D</field>
+        <field name="Value">D2_part</field>
+        <field name="Footprint">M1:D_SOD-123F</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="F1_part">
+      <fields>
+        <field name="Reference">F</field>
+        <field name="Value">F1_part</field>
+        <field name="Footprint">M1:Littelfuse_451_Recommended</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="J1_part">
+      <fields>
+        <field name="Reference">J</field>
+        <field name="Value">J1_part</field>
+        <field name="Footprint">M1:DB125_2P_3.5mm</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="J5_part">
+      <fields>
+        <field name="Reference">J</field>
+        <field name="Value">J5_part</field>
+        <field name="Footprint">M1:PinHeader_1x04_P2.54mm_Vertical</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+        <pin num="3" name="3" type="passive"/>
+        <pin num="4" name="4" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="J7_part">
+      <fields>
+        <field name="Reference">J</field>
+        <field name="Value">J7_part</field>
+        <field name="Footprint">M1:Wire_4</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+        <pin num="3" name="3" type="passive"/>
+        <pin num="4" name="4" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="L1_part">
+      <fields>
+        <field name="Reference">L</field>
+        <field name="Value">L1_part</field>
+        <field name="Footprint">M1:NR5040S</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="L2_part">
+      <fields>
+        <field name="Reference">L</field>
+        <field name="Value">L2_part</field>
+        <field name="Footprint">M1:WIP252012P_1uH</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="Q10_part">
+      <fields>
+        <field name="Reference">Q</field>
+        <field name="Value">Q10_part</field>
+        <field name="Footprint">M1:SOT-23</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+        <pin num="3" name="3" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="Q9_part">
+      <fields>
+        <field name="Reference">Q</field>
+        <field name="Value">Q9_part</field>
+        <field name="Footprint">M1:SOT-23_TPMV</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+        <pin num="3" name="3" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="R12_part">
+      <fields>
+        <field name="Reference">R</field>
+        <field name="Value">R12_part</field>
+        <field name="Footprint">M1:R_0603_1608Metric</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="R13_part">
+      <fields>
+        <field name="Reference">R</field>
+        <field name="Value">R13_part</field>
+        <field name="Footprint">M1:R_0603_1608Metric</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="R14_part">
+      <fields>
+        <field name="Reference">R</field>
+        <field name="Value">R14_part</field>
+        <field name="Footprint">M1:R_0603_1608Metric</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="R20_part">
+      <fields>
+        <field name="Reference">R</field>
+        <field name="Value">R20_part</field>
+        <field name="Footprint">M1:R_0603_1608Metric</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="R30_part">
+      <fields>
+        <field name="Reference">R</field>
+        <field name="Value">R30_part</field>
+        <field name="Footprint">M1:R_0603_1608Metric</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="R70_part">
+      <fields>
+        <field name="Reference">R</field>
+        <field name="Value">R70_part</field>
+        <field name="Footprint">M1:R_0603_1608Metric</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="R80_part">
+      <fields>
+        <field name="Reference">R</field>
+        <field name="Value">R80_part</field>
+        <field name="Footprint">M1:R_0603_1608Metric</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="R81_part">
+      <fields>
+        <field name="Reference">R</field>
+        <field name="Value">R81_part</field>
+        <field name="Footprint">M1:R_0603_1608Metric</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="R82_part">
+      <fields>
+        <field name="Reference">R</field>
+        <field name="Value">R82_part</field>
+        <field name="Footprint">M1:R_0603_1608Metric</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="R83_part">
+      <fields>
+        <field name="Reference">R</field>
+        <field name="Value">R83_part</field>
+        <field name="Footprint">M1:R_0603_1608Metric</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="R84_part">
+      <fields>
+        <field name="Reference">R</field>
+        <field name="Value">R84_part</field>
+        <field name="Footprint">M1:R_0603_1608Metric</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="R85_part">
+      <fields>
+        <field name="Reference">R</field>
+        <field name="Value">R85_part</field>
+        <field name="Footprint">M1:R_0603_1608Metric</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="SW1_part">
+      <fields>
+        <field name="Reference">SW</field>
+        <field name="Value">SW1_part</field>
+        <field name="Footprint">M1:TS253015A2P</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="SW2_part">
+      <fields>
+        <field name="Reference">SW</field>
+        <field name="Value">SW2_part</field>
+        <field name="Footprint">M1:TS253015A2P</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="U1_part">
+      <fields>
+        <field name="Reference">U</field>
+        <field name="Value">U1_part</field>
+        <field name="Footprint">M1:ESP32-WROOM-32UE</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+        <pin num="3" name="3" type="passive"/>
+        <pin num="4" name="4" type="passive"/>
+        <pin num="5" name="5" type="passive"/>
+        <pin num="6" name="6" type="passive"/>
+        <pin num="7" name="7" type="passive"/>
+        <pin num="8" name="8" type="passive"/>
+        <pin num="9" name="9" type="passive"/>
+        <pin num="10" name="10" type="passive"/>
+        <pin num="11" name="11" type="passive"/>
+        <pin num="12" name="12" type="passive"/>
+        <pin num="13" name="13" type="passive"/>
+        <pin num="14" name="14" type="passive"/>
+        <pin num="15" name="15" type="passive"/>
+        <pin num="16" name="16" type="passive"/>
+        <pin num="17" name="17" type="passive"/>
+        <pin num="18" name="18" type="passive"/>
+        <pin num="19" name="19" type="passive"/>
+        <pin num="20" name="20" type="passive"/>
+        <pin num="21" name="21" type="passive"/>
+        <pin num="22" name="22" type="passive"/>
+        <pin num="23" name="23" type="passive"/>
+        <pin num="24" name="24" type="passive"/>
+        <pin num="25" name="25" type="passive"/>
+        <pin num="26" name="26" type="passive"/>
+        <pin num="27" name="27" type="passive"/>
+        <pin num="28" name="28" type="passive"/>
+        <pin num="29" name="29" type="passive"/>
+        <pin num="30" name="30" type="passive"/>
+        <pin num="31" name="31" type="passive"/>
+        <pin num="32" name="32" type="passive"/>
+        <pin num="33" name="33" type="passive"/>
+        <pin num="34" name="34" type="passive"/>
+        <pin num="35" name="35" type="passive"/>
+        <pin num="36" name="36" type="passive"/>
+        <pin num="37" name="37" type="passive"/>
+        <pin num="38" name="38" type="passive"/>
+        <pin num="39" name="39" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="U20_part">
+      <fields>
+        <field name="Reference">U</field>
+        <field name="Value">U20_part</field>
+        <field name="Footprint">M1:TI_DCK0006A_Recommended</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+        <pin num="3" name="3" type="passive"/>
+        <pin num="4" name="4" type="passive"/>
+        <pin num="5" name="5" type="passive"/>
+        <pin num="6" name="6" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="U22_part">
+      <fields>
+        <field name="Reference">U</field>
+        <field name="Value">U22_part</field>
+        <field name="Footprint">M1:SOT-323_SC70-3</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+        <pin num="3" name="3" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="U6_part">
+      <fields>
+        <field name="Reference">U</field>
+        <field name="Value">U6_part</field>
+        <field name="Footprint">M1:TSSOP-20_4.4x6.5mm_P0.65mm</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+        <pin num="3" name="3" type="passive"/>
+        <pin num="4" name="4" type="passive"/>
+        <pin num="5" name="5" type="passive"/>
+        <pin num="6" name="6" type="passive"/>
+        <pin num="7" name="7" type="passive"/>
+        <pin num="8" name="8" type="passive"/>
+        <pin num="9" name="9" type="passive"/>
+        <pin num="10" name="10" type="passive"/>
+        <pin num="11" name="11" type="passive"/>
+        <pin num="12" name="12" type="passive"/>
+        <pin num="13" name="13" type="passive"/>
+        <pin num="14" name="14" type="passive"/>
+        <pin num="15" name="15" type="passive"/>
+        <pin num="16" name="16" type="passive"/>
+        <pin num="17" name="17" type="passive"/>
+        <pin num="18" name="18" type="passive"/>
+        <pin num="19" name="19" type="passive"/>
+        <pin num="20" name="20" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="U8_part">
+      <fields>
+        <field name="Reference">U</field>
+        <field name="Value">U8_part</field>
+        <field name="Footprint">M1:TI_DBV0006A_Recommended</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+        <pin num="3" name="3" type="passive"/>
+        <pin num="4" name="4" type="passive"/>
+        <pin num="5" name="5" type="passive"/>
+        <pin num="6" name="6" type="passive"/>
+      </pins>
+    </libpart>
+    <libpart lib="M1" part="U9_part">
+      <fields>
+        <field name="Reference">U</field>
+        <field name="Value">U9_part</field>
+        <field name="Footprint">M1:DRL0006_SOT563</field>
+        <field name="Datasheet"/>
+        <field name="Description"/>
+      </fields>
+      <pins>
+        <pin num="1" name="1" type="passive"/>
+        <pin num="2" name="2" type="passive"/>
+        <pin num="3" name="3" type="passive"/>
+        <pin num="4" name="4" type="passive"/>
+        <pin num="5" name="5" type="passive"/>
+        <pin num="6" name="6" type="passive"/>
+      </pins>
+    </libpart>
+  </libparts>
+  <libraries>
+    <library logical="M1">
+      <uri>${KIPRJMOD}/M1.kicad_sym</uri>
+    </library>
+  </libraries>
+  <nets>
+    <net code="1" name="/A1_5V_RAW" class="Default">
+      <node ref="R30" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="U6" pin="18" pinfunction="18_18" pintype="passive"/>
+    </net>
+    <net code="2" name="/A1_GPIO16" class="Default">
+      <node ref="R20" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="U1" pin="27" pinfunction="27_27" pintype="passive"/>
+      <node ref="U6" pin="2" pinfunction="2_2" pintype="passive"/>
+    </net>
+    <net code="3" name="/DATA_A1" class="Default">
+      <node ref="J1" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="R30" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="U20" pin="1" pinfunction="1_1" pintype="passive"/>
+    </net>
+    <net code="4" name="/DRIVE_ENABLE" class="Default">
+      <node ref="J7" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="Q10" pin="3" pinfunction="3_3" pintype="passive"/>
+      <node ref="R70" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="R85" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="U22" pin="2" pinfunction="2_2" pintype="passive"/>
+    </net>
+    <net code="5" name="/ESP_BOOT_GPIO0" class="Default">
+      <node ref="R14" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="SW1" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="U1" pin="25" pinfunction="25_25" pintype="passive"/>
+    </net>
+    <net code="6" name="/ESP_EN" class="Default">
+      <node ref="C4" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="R13" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="SW2" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="U1" pin="3" pinfunction="3_3" pintype="passive"/>
+    </net>
+    <net code="7" name="/GND" class="Default">
+      <node ref="C1" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="C2" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="C4" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="C5" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="C6" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="C70" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="C80" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="C81" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="C82" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="C84" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="C85" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="C86" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="C87" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="C88" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="D1" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="J5" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="J7" pin="4" pinfunction="4_4" pintype="passive"/>
+      <node ref="Q10" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="R20" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="R80" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="R82" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="R84" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="R85" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="SW1" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="SW2" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="U1" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="U1" pin="15" pinfunction="15_15" pintype="passive"/>
+      <node ref="U1" pin="38" pinfunction="38_38" pintype="passive"/>
+      <node ref="U1" pin="39" pinfunction="39_39" pintype="passive"/>
+      <node ref="U20" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="U22" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="U6" pin="10" pinfunction="10_10" pintype="passive"/>
+      <node ref="U6" pin="19" pinfunction="19_19" pintype="passive"/>
+      <node ref="U6" pin="3" pinfunction="3_3" pintype="passive"/>
+      <node ref="U6" pin="4" pinfunction="4_4" pintype="passive"/>
+      <node ref="U6" pin="5" pinfunction="5_5" pintype="passive"/>
+      <node ref="U6" pin="6" pinfunction="6_6" pintype="passive"/>
+      <node ref="U6" pin="7" pinfunction="7_7" pintype="passive"/>
+      <node ref="U6" pin="8" pinfunction="8_8" pintype="passive"/>
+      <node ref="U6" pin="9" pinfunction="9_9" pintype="passive"/>
+      <node ref="U8" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="U9" pin="4" pinfunction="4_4" pintype="passive"/>
+    </net>
+    <net code="8" name="/INHIBIT_GPIO25" class="Default">
+      <node ref="Q10" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="R12" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="U1" pin="10" pinfunction="10_10" pintype="passive"/>
+    </net>
+    <net code="9" name="/PWM_P1" class="Default">
+      <node ref="J7" pin="3" pinfunction="3_3" pintype="passive"/>
+      <node ref="U1" pin="37" pinfunction="37_37" pintype="passive"/>
+    </net>
+    <net code="10" name="/UART0_RX_GPIO3" class="Default">
+      <node ref="J5" pin="3" pinfunction="3_3" pintype="passive"/>
+      <node ref="U1" pin="34" pinfunction="34_34" pintype="passive"/>
+    </net>
+    <net code="11" name="/UART0_TX_GPIO1" class="Default">
+      <node ref="J5" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="U1" pin="35" pinfunction="35_35" pintype="passive"/>
+    </net>
+    <net code="12" name="/VCC_3V3" class="Default">
+      <node ref="C1" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="C2" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="C84" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="C85" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="C86" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="J5" pin="4" pinfunction="4_4" pintype="passive"/>
+      <node ref="L1" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="L2" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="R12" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="R13" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="R14" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="R81" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="U1" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="U9" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="U9" pin="3" pinfunction="3_3" pintype="passive"/>
+    </net>
+    <net code="13" name="/VCC_5V" class="Default">
+      <node ref="C5" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="C6" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="C70" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="C87" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="C88" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="J7" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="R70" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="R83" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="U22" pin="3" pinfunction="3_3" pintype="passive"/>
+      <node ref="U6" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="U6" pin="20" pinfunction="20_20" pintype="passive"/>
+      <node ref="U9" pin="6" pinfunction="6_6" pintype="passive"/>
+    </net>
+    <net code="14" name="/VIN_RAW" class="Default">
+      <node ref="F1" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="J1" pin="2" pinfunction="2_2" pintype="passive"/>
+    </net>
+    <net code="15" name="/power_BOOST_FB" class="Default">
+      <node ref="R83" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="R84" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="U9" pin="1" pinfunction="1_1" pintype="passive"/>
+    </net>
+    <net code="16" name="/power_BOOST_SW" class="Default">
+      <node ref="L2" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="U9" pin="5" pinfunction="5_5" pintype="passive"/>
+    </net>
+    <net code="17" name="/power_BUCK_CB" class="Default">
+      <node ref="C83" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="U8" pin="1" pinfunction="1_1" pintype="passive"/>
+    </net>
+    <net code="18" name="/power_BUCK_FB" class="Default">
+      <node ref="R81" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="R82" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="U8" pin="3" pinfunction="3_3" pintype="passive"/>
+    </net>
+    <net code="19" name="/power_BUCK_SW" class="Default">
+      <node ref="C83" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="L1" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="U8" pin="6" pinfunction="6_6" pintype="passive"/>
+    </net>
+    <net code="20" name="/power_REVERSE_GATE" class="Default">
+      <node ref="D2" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="Q9" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="R80" pin="1" pinfunction="1_1" pintype="passive"/>
+    </net>
+    <net code="21" name="/power_VIN_FUSED" class="Default">
+      <node ref="D1" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="F1" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="Q9" pin="3" pinfunction="3_3" pintype="passive"/>
+    </net>
+    <net code="22" name="/power_VIN_PROTECTED" class="Default">
+      <node ref="C80" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="C81" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="C82" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="D2" pin="1" pinfunction="1_1" pintype="passive"/>
+      <node ref="Q9" pin="2" pinfunction="2_2" pintype="passive"/>
+      <node ref="U8" pin="4" pinfunction="4_4" pintype="passive"/>
+      <node ref="U8" pin="5" pinfunction="5_5" pintype="passive"/>
+    </net>
+    <net code="23" name="unconnected-(U1-Pad4)" class="Default">
+      <node ref="U1" pin="4" pinfunction="4_4" pintype="passive+no_connect"/>
+    </net>
+    <net code="24" name="unconnected-(U1-Pad5)" class="Default">
+      <node ref="U1" pin="5" pinfunction="5_5" pintype="passive+no_connect"/>
+    </net>
+    <net code="25" name="unconnected-(U1-Pad6)" class="Default">
+      <node ref="U1" pin="6" pinfunction="6_6" pintype="passive+no_connect"/>
+    </net>
+    <net code="26" name="unconnected-(U1-Pad7)" class="Default">
+      <node ref="U1" pin="7" pinfunction="7_7" pintype="passive+no_connect"/>
+    </net>
+    <net code="27" name="unconnected-(U1-Pad8)" class="Default">
+      <node ref="U1" pin="8" pinfunction="8_8" pintype="passive+no_connect"/>
+    </net>
+    <net code="28" name="unconnected-(U1-Pad9)" class="Default">
+      <node ref="U1" pin="9" pinfunction="9_9" pintype="passive+no_connect"/>
+    </net>
+    <net code="29" name="unconnected-(U1-Pad11)" class="Default">
+      <node ref="U1" pin="11" pinfunction="11_11" pintype="passive+no_connect"/>
+    </net>
+    <net code="30" name="unconnected-(U1-Pad12)" class="Default">
+      <node ref="U1" pin="12" pinfunction="12_12" pintype="passive+no_connect"/>
+    </net>
+    <net code="31" name="unconnected-(U1-Pad13)" class="Default">
+      <node ref="U1" pin="13" pinfunction="13_13" pintype="passive+no_connect"/>
+    </net>
+    <net code="32" name="unconnected-(U1-Pad14)" class="Default">
+      <node ref="U1" pin="14" pinfunction="14_14" pintype="passive+no_connect"/>
+    </net>
+    <net code="33" name="unconnected-(U1-Pad16)" class="Default">
+      <node ref="U1" pin="16" pinfunction="16_16" pintype="passive+no_connect"/>
+    </net>
+    <net code="34" name="unconnected-(U1-Pad17)" class="Default">
+      <node ref="U1" pin="17" pinfunction="17_17" pintype="passive+no_connect"/>
+    </net>
+    <net code="35" name="unconnected-(U1-Pad18)" class="Default">
+      <node ref="U1" pin="18" pinfunction="18_18" pintype="passive+no_connect"/>
+    </net>
+    <net code="36" name="unconnected-(U1-Pad19)" class="Default">
+      <node ref="U1" pin="19" pinfunction="19_19" pintype="passive+no_connect"/>
+    </net>
+    <net code="37" name="unconnected-(U1-Pad20)" class="Default">
+      <node ref="U1" pin="20" pinfunction="20_20" pintype="passive+no_connect"/>
+    </net>
+    <net code="38" name="unconnected-(U1-Pad21)" class="Default">
+      <node ref="U1" pin="21" pinfunction="21_21" pintype="passive+no_connect"/>
+    </net>
+    <net code="39" name="unconnected-(U1-Pad22)" class="Default">
+      <node ref="U1" pin="22" pinfunction="22_22" pintype="passive+no_connect"/>
+    </net>
+    <net code="40" name="unconnected-(U1-Pad23)" class="Default">
+      <node ref="U1" pin="23" pinfunction="23_23" pintype="passive+no_connect"/>
+    </net>
+    <net code="41" name="unconnected-(U1-Pad24)" class="Default">
+      <node ref="U1" pin="24" pinfunction="24_24" pintype="passive+no_connect"/>
+    </net>
+    <net code="42" name="unconnected-(U1-Pad26)" class="Default">
+      <node ref="U1" pin="26" pinfunction="26_26" pintype="passive+no_connect"/>
+    </net>
+    <net code="43" name="unconnected-(U1-Pad28)" class="Default">
+      <node ref="U1" pin="28" pinfunction="28_28" pintype="passive+no_connect"/>
+    </net>
+    <net code="44" name="unconnected-(U1-Pad29)" class="Default">
+      <node ref="U1" pin="29" pinfunction="29_29" pintype="passive+no_connect"/>
+    </net>
+    <net code="45" name="unconnected-(U1-Pad30)" class="Default">
+      <node ref="U1" pin="30" pinfunction="30_30" pintype="passive+no_connect"/>
+    </net>
+    <net code="46" name="unconnected-(U1-Pad31)" class="Default">
+      <node ref="U1" pin="31" pinfunction="31_31" pintype="passive+no_connect"/>
+    </net>
+    <net code="47" name="unconnected-(U1-Pad32)" class="Default">
+      <node ref="U1" pin="32" pinfunction="32_32" pintype="passive+no_connect"/>
+    </net>
+    <net code="48" name="unconnected-(U1-Pad33)" class="Default">
+      <node ref="U1" pin="33" pinfunction="33_33" pintype="passive+no_connect"/>
+    </net>
+    <net code="49" name="unconnected-(U1-Pad36)" class="Default">
+      <node ref="U1" pin="36" pinfunction="36_36" pintype="passive+no_connect"/>
+    </net>
+    <net code="50" name="unconnected-(U6-Pad11)" class="Default">
+      <node ref="U6" pin="11" pinfunction="11_11" pintype="passive+no_connect"/>
+    </net>
+    <net code="51" name="unconnected-(U6-Pad12)" class="Default">
+      <node ref="U6" pin="12" pinfunction="12_12" pintype="passive+no_connect"/>
+    </net>
+    <net code="52" name="unconnected-(U6-Pad13)" class="Default">
+      <node ref="U6" pin="13" pinfunction="13_13" pintype="passive+no_connect"/>
+    </net>
+    <net code="53" name="unconnected-(U6-Pad14)" class="Default">
+      <node ref="U6" pin="14" pinfunction="14_14" pintype="passive+no_connect"/>
+    </net>
+    <net code="54" name="unconnected-(U6-Pad15)" class="Default">
+      <node ref="U6" pin="15" pinfunction="15_15" pintype="passive+no_connect"/>
+    </net>
+    <net code="55" name="unconnected-(U6-Pad16)" class="Default">
+      <node ref="U6" pin="16" pinfunction="16_16" pintype="passive+no_connect"/>
+    </net>
+    <net code="56" name="unconnected-(U6-Pad17)" class="Default">
+      <node ref="U6" pin="17" pinfunction="17_17" pintype="passive+no_connect"/>
+    </net>
+    <net code="57" name="unconnected-(U20-Pad3)" class="Default">
+      <node ref="U20" pin="3" pinfunction="3_3" pintype="passive+no_connect"/>
+    </net>
+    <net code="58" name="unconnected-(U20-Pad4)" class="Default">
+      <node ref="U20" pin="4" pinfunction="4_4" pintype="passive+no_connect"/>
+    </net>
+    <net code="59" name="unconnected-(U20-Pad5)" class="Default">
+      <node ref="U20" pin="5" pinfunction="5_5" pintype="passive+no_connect"/>
+    </net>
+    <net code="60" name="unconnected-(U20-Pad6)" class="Default">
+      <node ref="U20" pin="6" pinfunction="6_6" pintype="passive+no_connect"/>
+    </net>
+  </nets>
+</export>

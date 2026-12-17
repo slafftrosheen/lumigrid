@@ -66,6 +66,8 @@ def main():
         exe = tmp / ("rev-e.exe" if os.name == "nt" else "rev-e")
         cmd = [os.environ.get("CXX", "g++"), *shlex.split(os.environ.get("CXXFLAGS", "")),
                "-std=c++17", "-O1", "-pthread", "-DLUMIGRID_REV_E=1", "-I", str(tmp)]
+        if os.environ.get("TEST_MINI_M1") == "1":
+            cmd.append("-DLUMIGRID_MINI_M1=1")
         for name in ("board", "output", "config", "factory", "signage", "certification"):
             cmd += ["-I", str(ROOT / "components" / name / "include")]
         sources = ["test/rev_e_test.cpp", "components/board/BoardOutputSafety.cpp",

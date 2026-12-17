@@ -8,7 +8,9 @@ constexpr size_t kOtaDescriptorPrefixBytes = sizeof(esp_image_header_t) + sizeof
 inline bool ota_app_descriptor_valid(const esp_app_desc_t& candidate) {
     return candidate.magic_word == ESP_APP_DESC_MAGIC_WORD &&
         memchr(candidate.project_name, 0, sizeof(candidate.project_name)) &&
-#if defined(LUMIGRID_REV_E)
+#if defined(LUMIGRID_MINI_M1)
+        strcmp(candidate.project_name, "lumigrid_mini_m1") == 0 &&
+#elif defined(LUMIGRID_REV_E)
         strcmp(candidate.project_name, "lumigrid_rev_e") == 0 &&
 #else
         strcmp(candidate.project_name, "lumigrid_led_node") == 0 &&

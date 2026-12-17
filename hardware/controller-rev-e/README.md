@@ -6,22 +6,22 @@
 
 | Step | File | Instructions |
 |---|---|---|
-| PCB | [Gerbers and drill files](LumiGrid-RevE-fabrication.zip) | Check the 50 × 71 mm preview and [four-layer stack](fabrication/build-notes.txt). |
+| PCB | [Gerbers and drill files](LumiGrid-RevE-JLCPCB.zip) | Check the 50 × 71 mm preview and [four-layer stack](fabrication/build-notes.txt). |
 | JLCPCB BOM | [JLCPCB-BOM.csv](assembly/JLCPCB-BOM.csv) | Match all 37 part numbers. |
 | JLCPCB placement | [CPL.csv](assembly/CPL.csv) | Check 83 top placements against the [assembly guide](assembly/README.txt). Six require through-hole assembly. Leave J5 empty. |
 | Programming | [Firmware 1.0.0-rev-e.1](LumiGrid-RevE-firmware.zip) | Follow the [installation and Wi-Fi test guide](../../LumigridLedNode/REV_E.md). Attach the antenna before first boot. |
 
-The full [engineering BOM](assembly/bom.csv) and [LCSC purchasing lists](procurement/) are separate from the JLCPCB upload pair. [SHA-256 checksums](verification/SHA256SUMS) cover the project and archives.
+The full [engineering BOM](assembly/bom.csv) is separate from the JLCPCB upload pair. [SHA-256 checksums](verification/SHA256SUMS) cover the project and archives.
 
 [KiCad 10 project](main.kicad_pro) · [Layout](main.kicad_pcb) · [Pin reference netlist](default.net) · [Top placement](assembly/top-map.svg) · [Silkscreen proof](assembly/silkscreen-proof.png) · [Power checks](POWER.md)
 
-## Size and cost
+## Size and fit
 
 50 × 71 mm saves 22 mm of length and 23.66% of area from 50 × 93 mm. The controller fits 83 parts, down from 101, including the new shield socket. All five field blocks face out of the 50 mm ends. The long edges remain available for the guides. The nominal minimum clearance to a pad or outlined part is 2.225 mm at Q10. See [measurements](verification/edge-clearance.csv). The guides must be insulated. Copper and tented vias may extend into the 2 mm band.
 
-I would keep this length for a first build. The screw heads need tool access, the input block needs wire clearance, and the shield must clear components below. The 2 mm strip excludes bodies and pads on the nominal board. Check enclosure end cutouts, terminal tolerances, underside leads, header height, coax bend and the actual slide fit. There is no enclosure model in this package.
+I would keep this length for a first build. The screw heads need tool access, the input block needs wire clearance, and the shield must clear components below. The 2 mm strip excludes bodies and pads on the nominal board. Check enclosure end cutouts, terminal tolerances, underside leads, header height, coax bend and the actual slide fit. See the [enclosure fit study](../enclosures/README.md).
 
-At 1,000 controllers the [LCSC estimate](procurement/README.md) is €6.35 fitted or €6.60 with an antenna. The module alone is about €3.05. Further substantial savings would require a radio platform change or a supplier discount. Removing the boost would lose the regulated data and driver rail. Keep the 5 V buffer, gate drivers, hardware inhibit, ESD arrays, fuse, reverse protection, TVS and decoupling.
+Removing the boost would lose the regulated data and driver rail. Keep the 5 V buffer, gate drivers, hardware inhibit, ESD arrays, fuse, reverse protection, TVS and decoupling.
 
 ## Field wiring
 
@@ -56,8 +56,8 @@ Start with a shield drawing at most 20 mA at 3.3 V and 10 mA at 5 V simultaneous
 
 ## Build and verification
 
-- [Build notes](fabrication/build-notes.txt), [assembly instructions](assembly/README.txt), [BOM](assembly/bom.csv), [CPL](assembly/CPL.csv) and [JLCPCB matching BOM](assembly/JLCPCB-BOM.csv) go together. Use [fabrication ZIP](LumiGrid-RevE-fabrication.zip) for the PCB preview. Keep [assembly](LumiGrid-RevE-assembly.zip) and [procurement](LumiGrid-RevE-procurement.zip) separate.
+- [Build notes](fabrication/build-notes.txt), [assembly instructions](assembly/README.txt), [BOM](assembly/bom.csv), [CPL](assembly/CPL.csv) and [JLCPCB matching BOM](assembly/JLCPCB-BOM.csv) go together. Use [fabrication ZIP](LumiGrid-RevE-JLCPCB.zip) for the PCB preview. Keep [assembly](LumiGrid-RevE-assembly.zip) separate.
 - [KiCad DRC](verification/kicad-drc.json) passed with configured rules. [Net check](verification/netlist-parity.json) compares Rev D's reference netlist plus explicit channel, inhibit, connector and shield changes with the board. The reference export has passive pin types. No schematic ERC was performed.
 - [CAM review](verification/cam-audit.json) compares plotted connectivity, drills, paste and placements to the board. Independent supplier DFM and actual JLCPCB matching and rotation review remain open.
-- Start with a current-limited pilot and the [bring-up tests](POWER.md). A 1,000-unit price comparison is not approval for a production run.
+- Start with a current-limited pilot and the [bring-up tests](POWER.md). Full-load operation requires physical qualification.
 

@@ -31,7 +31,11 @@
 namespace lg {
 
 #ifdef LUMIGRID_REV_E
+#ifdef LUMIGRID_MINI_M1
+static_assert(MAX_RMT_LANES == 1 && MAX_PWM_CHANNELS == 1);
+#else
 static_assert(MAX_RMT_LANES == 5 && MAX_PWM_CHANNELS == 5);
+#endif
 #if defined(ESP_PLATFORM) && (CONFIG_PM_ENABLE || CONFIG_FREERTOS_UNICORE || !CONFIG_ESP_WIFI_TASK_PINNED_TO_CORE_0)
 #error "Rev E needs fixed APB frequency and dual cores with Wi-Fi on CPU0"
 #endif

@@ -22,18 +22,23 @@ RuntimeMemoryCounters& runtime_memory_counters() { static RuntimeMemoryCounters 
 
 int main() {
     using namespace lg;
-    static_assert(MAX_RMT_LANES == 5 && MAX_PWM_CHANNELS == 5);
+#ifdef LUMIGRID_MINI_M1
+    constexpr unsigned ports = 1;
+#else
+    constexpr unsigned ports = 5;
+#endif
+    static_assert(MAX_RMT_LANES == ports && MAX_PWM_CHANNELS == ports);
     const int data[] = {16,4,17,18,19};
     const int pwm[] = {23,26,27,32,33};
     assert(board::force_outputs_safe_early() == ESP_OK);
-    assert(board::get_boot_output_diagnostics().aled_low_mask == 31);
+    assert(board::get_boot_output_diagnostics().aled_low_mask == (1u<<ports)-1);
     assert(board::sample_pca_oe_level() == 1);
     host_rmt::active = true;
     OutputController out;
     assert(out.init() == ESP_OK && out.is_pwm_available());
     assert(out.pwm().zero_confirmed() && !PwmDriver::is_outputs_enabled());
     DeviceConfig cfg{};
-    for (unsigned i=0; i<5; ++i) {
+    for (unsigned i=0; i<ports; ++i) {
         assert(channel_hardware(i).gpio == data[i]);
         assert(channel_hardware(8+i).gpio == pwm[i] && host_ledc::pins[i] == pwm[i]);
         cfg.channels[i].enabled = cfg.channels[i+8].enabled = true;
@@ -43,30 +48,31 @@ int main() {
         cfg.channels[i+8].rated_full_power_mw = 1000;
     }
     cfg.max_power_mw = 0;
-    for (auto i : {5,6,7,13,14,15}) {
+    for (unsigned i=0; i<16; ++i) {
+        if (i<ports || (i>=8 && i<8+ports)) continue;
         assert(!channel_present(i) && channel_hardware(i).gpio == -1);
         cfg.channels[i].enabled = true;
         assert(out.reconfigure(cfg) == ESP_ERR_INVALID_ARG);
         cfg.channels[i].enabled = false;
     }
     assert(out.reconfigure(cfg) == ESP_OK);
-    assert(out.pwm().set(5, 1) == ESP_ERR_INVALID_ARG);
+    assert(out.pwm().set(ports, 1) == ESP_ERR_INVALID_ARG);
     assert(out.pwm().set(0, 4096) == ESP_ERR_INVALID_ARG);
-    assert(out.pixels().active_lanes() == 5 && host_rmt::channels.size() == 5);
-    for (int gpio : data) assert(host_rmt::channel_at(gpio));
+    assert(out.pixels().active_lanes() == ports && host_rmt::channels.size() == ports);
+    for (unsigned i=0; i<ports; ++i) assert(host_rmt::channel_at(data[i]));
     const auto before = host_rmt::submissions;
     for (unsigned frame = 0; frame < 1000; ++frame) {
         render_effect(FactoryEffect::HardwareCoexistence, out, frame*19, 64);
         assert(out.try_commit() == ESP_OK);
-        assert(host_rmt::submissions == before + (frame+1)*5);
+        assert(host_rmt::submissions == before + (frame+1)*ports);
         assert(PwmDriver::is_outputs_enabled() && board::sample_pca_oe_level() == 0);
-        for (unsigned i=0; i<5; ++i) {
+        for (unsigned i=0; i<ports; ++i) {
             assert(out.pwm_diagnostics().duty_readback[i] == host_ledc::duties[i]);
             assert(host_ledc::duties[i] == ((frame*19*4+i*512)%4096)*64/255);
             assert(host_rmt::channel_at(data[i])->symbols == MAX_PIXELS*(i%2 ? 32u : 24u)+2);
         }
     }
-    assert(host_rmt::max_pending == 5);
+    assert(host_rmt::max_pending == ports);
     assert(out.pwm_diagnostics().healthy && out.rmt_diagnostics().failed_frames == 0);
     host_gpio::fail_pin = 25;
     host_gpio::fail_level = 1;
@@ -81,7 +87,7 @@ int main() {
     assert(out.try_commit() != ESP_OK && board::sample_pca_oe_level() == 1);
     assert(out.pwm_diagnostics().recovery_required && out.recover_pca() == ESP_OK);
     assert(out.try_commit() == ESP_OK);
-    host_ledc::fail_channel = 2;
+    host_ledc::fail_channel = ports-1;
     assert(out.try_commit() != ESP_OK && board::sample_pca_oe_level() == 1);
     assert(out.pwm().recovery_required());
     host_ledc::fail_channel = -1;
@@ -95,5 +101,5 @@ int main() {
     assert(out.try_commit() != ESP_OK && board::sample_pca_oe_level() == 1);
     host_rmt::stall = false;
     assert(out.reconfigure(DeviceConfig{}) == ESP_OK);
-    std::puts("PASS 1000 mixed frames, 5000 RMT transfers, five PWM duties, invalid IDs, faults and stop");
+    std::printf("PASS 1000 mixed frames, %u RMT lanes and PWM channels, invalid IDs, faults and stop\n", ports);
 }

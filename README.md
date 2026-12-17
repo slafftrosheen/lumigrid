@@ -6,26 +6,26 @@ Local lighting control for an ESP32 LED node, with a device-hosted interface and
 
 ### Hardware and enclosures
 
+- [All current PCBs, Gerber ZIPs, assembly BOMs and CPLs](hardware/README.md)
+- [Mini M1 and R2 hardware](hardware/mini/) with [enclosure prototypes](hardware/mini/cases/), [M1 firmware](LumigridLedNode/MINI_M1.md) and [R2 firmware](R2Remote/). The 40 A target requires physical qualification.
+
 - [Compact and R10 enclosure drawings, prototype prints and fit reports](hardware/enclosures/README.md)
-- [R10 Rev A handset electronics](hardware/remote-r10/README.md) · [PET panel](hardware/remote-concept/R10-panel.svg)
+- [R10 Rev A handset electronics](hardware/remote-r10/README.md) · [PET panel](hardware/remote-r10/R10-panel.svg)
 - [Public product site source](https://github.com/slafftrosheen/RFWS)
 
 ### Rev E prototype files
 
 - [KiCad project and wiring](hardware/controller-rev-e/) · [Assembly guide](hardware/controller-rev-e/assembly/README.txt) · [Power and bench checks](hardware/controller-rev-e/POWER.md)
-- JLCPCB uploads in order — [Gerbers and drills](hardware/controller-rev-e/LumiGrid-RevE-fabrication.zip) · [BOM](hardware/controller-rev-e/assembly/JLCPCB-BOM.csv) · [CPL](hardware/controller-rev-e/assembly/CPL.csv)
-- [Firmware ZIP](hardware/controller-rev-e/LumiGrid-RevE-firmware.zip) · [Installation and Wi-Fi test](LumigridLedNode/REV_E.md) · [LCSC purchasing files](hardware/controller-rev-e/procurement/)
+- JLCPCB uploads in order — [Gerbers and drills](hardware/controller-rev-e/LumiGrid-RevE-JLCPCB.zip) · [BOM](hardware/controller-rev-e/assembly/JLCPCB-BOM.csv) · [CPL](hardware/controller-rev-e/assembly/CPL.csv)
+- [Firmware ZIP](hardware/controller-rev-e/LumiGrid-RevE-firmware.zip) · [Installation and Wi-Fi test](LumigridLedNode/REV_E.md)
 
 Confirm JLCPCB part matches and rotations before assembly. Physical Wi-Fi, timing and full-load tests remain open.
 
-### Documentation and earlier controllers
+### Documentation
 
 - [First-time setup](docs/GETTING_STARTED.md)
 - [Documentation index](docs/README.md)
 - [Hardware and channel mapping](docs/LED_NODE.md)
-- [Compact Rev C controller and JLCPCB files](hardware/controller-rev-c/) · [Common PSU ground and new J3 pinout](hardware/controller-rev-c/#field-wiring) · [Five-board BOM](hardware/controller-rev-c/five-board-bom.csv)
-- [Compact Rev B controller, screw terminals and JLCPCB files](hardware/controller-rev-b/) · [Power analysis and first-article tests](hardware/controller-rev-b/POWER.md)
-- [Compact Rev A controller PCB, assembly A.1 and prototype files](hardware/controller/) · [Wi-Fi power budget and bench checks](hardware/controller/POWER.md)
 - [API reference](docs/API_REFERENCE.md)
 - [Source-backed audit](docs/SOURCE_OF_TRUTH.md)
 - [Build and contribute](docs/CONTRIBUTING.md)

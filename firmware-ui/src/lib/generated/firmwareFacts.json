@@ -26,5 +26,9 @@
   "revEOutputs": {
     "addressable": 5,
     "pwm": 5
+  },
+  "miniM1Outputs": {
+    "addressable": 1,
+    "pwm": 1
   }
 }

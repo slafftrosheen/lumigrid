@@ -2,15 +2,11 @@
 
 **Routed prototype, 16 December 2026.** Open [R10.kicad_pro](R10.kicad_pro) in KiCad 10 with this folder intact. [PCB](R10.kicad_pcb) · [Schematic](R10.kicad_sch) · [Schematic PDF](R10-schematic.pdf) · [BOM](R10-BOM.csv) · [Front](review/R10-front.png) · [Back](review/R10-back.png) · [Face alignment](review/R10-fit.svg)
 
-The board uses the same ESP32-WROOM-32UE-N8 as the Compact Rev E. The original BOM prices an adhesive antenna. For the [enclosure prototype](../enclosures/README.md), substitute the panel-mount pigtail and external antenna and request fresh pricing. This substitution is outside the €9.94 target estimate. The white silkscreen uses the Reclame Fabriek reverse artwork and typography from the controller design, the LumiGrid grid mark, model and revision, dial legends, five numbered rainbow symbols and five PWM labels. The embossed front graphic carries the full-color legends. The rear includes battery orientation and a lot field.
+The board uses the same ESP32-WROOM-32UE-N8 as the Compact Rev E. Use a panel-mount pigtail and compatible external antenna for the [enclosure prototype](../enclosures/README.md). Verify the sample jack and cable before machining. The [PET panel](R10-panel.svg) needs a sample fit check.
 
-## What the €9.94 target means
+[JLCPCB fabrication ZIP](LumiGrid-R10-JLCPCB.zip) · [Assembly BOM](assembly/JLCPCB-BOM.csv) · [CPL](assembly/CPL.csv) · [Assembly instructions](../ASSEMBLY.md)
 
-The [BOM](R10-BOM.csv) records the reference MPN, public price and target price separately. It includes 78 PCB parts, plus the plug-in LCD, antenna assembly, PET overlay, protected pack and two knob caps. It excludes the PCB itself, case, lens, plungers, mounting, tooling, assembly, test, freight, spares and taxes. The 12 test contacts and six mounting holes need no component purchase. The [placement audit](review/R10-placement.csv) uses KiCad footprint origins and board coordinates. It is unsuitable as a machine placement file without assembly review.
-
-At 1,000 pieces and 1.0733 USD/EUR the modeled total is **$10.66689 or €9.9384** each. The model includes two additional 10 kΩ pull-ups, R39 and R40, which add $2.20 per batch relative to the concept estimate. Purchase 19,000 of C25804 for this revision before attrition. Thirteen shared LCSC codes cover 49 of 78 PCB components. The external antenna brings the total to 14 shared codes and 50 matching pieces per remote.
-
-The five required negotiating targets are $2.85 per ESP32, $1.80 per screen, $0.28 per switched encoder, $1.80 per wired pack and $0.12 per cap. **There is no confirmed €9.94 offer.** The listed parts at the 16 December snapshot and the panel calculator already reach €10.60 before battery and caps. C470754 defines the encoder geometry at its catalog price. An alternate must match the pin pattern, mounting slots, shaft, push action and rotation or require a revision. The pack and caps have no confirmed LCSC order codes.
+There are 78 fitted components. The LCD, RF kit, overlay, protected pack and knob caps are separate. The 12 test contacts and six mounting holes need no component purchase. The [layout audit](review/R10-placement.csv) uses footprint origins. Upload the assembly CPL with its corrected encoder axes and J3 body center.
 
 ## Board and enclosure
 
@@ -21,7 +17,7 @@ Front view, millimetres, origin at the upper-left of the rectangular PCB bounds.
 | Feature | PCB coordinates or constraint |
 |---|---|
 | Mounts | Ø2.8 NPTH for M2.5 at X 5 and 73, each at Y 5, 79 and 133 |
-| Antenna | Upper recess X 22–56, depth 11. Mount the 25.4 × 8.9 mm antenna on plastic above the display. Secure the 120 mm coax and test in hand. |
+| Antenna | Insulate and strain-relieve the pigtail. Check cable clearance and radiated performance in the hand. |
 | Screen | Active center (39,30), landscape 40.8 × 30.6. Align active pixels, allowing for asymmetric glass margins. Fold the flex under the screen toward J1 at (52,30). Pin 1 faces the bottom of the board. |
 | Dial axes | (19,67) and (59,67), 40 mm apart. Leave clearance for 22 mm knobs, full 1.5 mm press and shaft tolerances. ENC2 is rotated 180°. |
 | A1–A5 | X 9, 24, 39, 54, 69 at Y 100 |
@@ -58,7 +54,7 @@ TP1–TP6 run left to right on the front and expose GND, VDD, TX0, RX0, EN and B
 2. Verify J3 with the pack disconnected. **Pin 1 BAT+, 2 thermistor, 3 GND.** Require a protected 3.7 V nominal, 4.20 V full, 2,000 mAh single-cell pack with 10 kΩ NTC B3435 at the cell and approved PHR-3 wiring. The plug shape alone cannot confirm polarity.
 3. Use current-limited supplies and a battery simulator before connecting the pack. Check USB input allowance, charge termination, NTC faults, timer behavior, heating and switchover under load. The [BQ25185](https://www.ti.com/lit/ds/symlink/bq25185.pdf) settings target 500 mA input and 300 mA charge. Confirm operation with the actual USB supply.
 4. Scope the [TPS63802](https://www.ti.com/lit/ds/symlink/tps63802.pdf) rail at U1 and J1 through startup, a low battery, USB insertion, load release and Wi-Fi transmission. Nominal VDD is 3.16 V to allow room below the LCD's stated 3.3 V maximum. Check against confirmed LCD limits and the [ESP32 specifications](https://documentation.espressif.com/esp32-wroom-32e_esp32-wroom-32ue_datasheet_en.pdf). Verify 1 A transient performance and deep-sleep current on hardware.
-5. Test all ten switches, two encoders, press travel, wake, RF performance and screen readability with the finished case and the controller operating all ten channels. Verify the proposed cost-down encoder using the same fixture.
+5. Test all ten switches, two encoders, press travel, wake, RF performance and screen readability with the finished case and the controller operating all ten channels.
 
 ## Verification
 

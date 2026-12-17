@@ -17,7 +17,7 @@ std::atomic<bool> enabled{false};
 std::atomic<uint32_t> gate_faults{0};
 std::atomic<uint32_t> recovered_gate_faults{0};
 bool gate_fault() { return gate_faults.load() != recovered_gate_faults.load(); }
-static_assert(board::kPwmCount == LedcDriver::kChannels && LedcDriver::kChannels == 5);
+static_assert(board::kPwmCount == LedcDriver::kChannels);
 }
 
 esp_err_t LedcDriver::force_disable_outputs() {
